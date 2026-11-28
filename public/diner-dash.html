@@ -16,6 +16,16 @@
       display:flex; gap:28px; padding:2px 0;
     }
     canvas { display:block; max-width:100%; height:auto; }
+    #nameWrap {
+      position:absolute; display:none; flex-direction:column; align-items:center; gap:4px;
+    }
+    #nameInput {
+      background:#0D0D3A; border:1.5px solid #F6BD4B; color:#F6BD4B;
+      font-family:monospace; font-size:13px; text-align:center;
+      border-radius:8px; padding:7px 14px; outline:none; width:220px;
+    }
+    #nameInput::placeholder { color:#5A5A8A; }
+    #nameLabel { color:#5A5A8A; font-family:monospace; font-size:10px; }
   </style>
 </head>
 <body>
@@ -27,6 +37,10 @@
     <span style="color:#6FD6B5">SPACE = interact</span>
   </div>
   <canvas id="c" width="900" height="560"></canvas>
+  <div id="nameWrap">
+    <label id="nameLabel">YOUR NAME / ALIAS</label>
+    <input id="nameInput" type="text" maxlength="20" placeholder="e.g. CryptoChef" autocomplete="off" />
+  </div>
 
 <script>
 // ── PALETTE ──────────────────────────────────────────────────────────────────
@@ -105,6 +119,37 @@ const Q_SLOTS = [
 
 // ── GAME STATE ────────────────────────────────────────────────────────────────
 let score=0, timeLeft=120, gameOver=false, gameStarted=false, combo=0;
+let playerName='', scoreSaved=false;
+
+// ── LEADERBOARD ───────────────────────────────────────────────────────────────
+function saveScore(name,pts){
+  try{
+    const board=JSON.parse(localStorage.getItem('snd26-scores')||'[]');
+    board.push({ name:name||'Anonymous', score:pts, date:new Date().toLocaleDateString() });
+    board.sort((a,b)=>b.score-a.score);
+    localStorage.setItem('snd26-scores',JSON.stringify(board.slice(0,10)));
+  }catch(e){}
+}
+function getLeaderboard(){
+  try{ return JSON.parse(localStorage.getItem('snd26-scores')||'[]').slice(0,5); }
+  catch(e){ return []; }
+}
+
+// ── NAME INPUT OVERLAY ────────────────────────────────────────────────────────
+const nameWrap=document.getElementById('nameWrap');
+const nameInput=document.getElementById('nameInput');
+
+function positionNameInput(){
+  const rect=cv.getBoundingClientRect();
+  const sx=rect.width/W, sy=rect.height/H;
+  // align with the canvas placeholder box at canvas y = H/2+162
+  const cx2=rect.left+W/2*sx, cy2=rect.top+(H/2+162)*sy;
+  nameWrap.style.left=`${cx2-110*sx}px`;
+  nameWrap.style.top=`${cy2}px`;
+  nameWrap.style.position='fixed';
+  nameWrap.style.display='flex';
+}
+function hideNameInput(){ nameWrap.style.display='none'; }
 let held=[];            // ingredient names being held (max 3)
 let waitQueue=[];       // customers waiting at entrance
 let feedback=[];        // floating tip texts
@@ -119,13 +164,31 @@ const player = {
 // ── INPUT ─────────────────────────────────────────────────────────────────────
 const keys={};
 let spaceJustPressed=false, spacePrev=false;
+function tryStart(){
+  const val=nameInput.value.trim();
+  if(!val){ nameInput.style.borderColor='#EC796B'; nameInput.focus(); return; }
+  playerName=val;
+  nameInput.style.borderColor='#F6BD4B';
+  hideNameInput();
+  gameStarted=true;
+}
 document.addEventListener('keydown', e=>{
   keys[e.key]=true;
   if((e.key==='r'||e.key==='R')&&gameOver) restart();
-  if(!gameStarted&&(e.key===' '||e.key==='Enter')){ gameStarted=true; e.preventDefault(); }
-  if(e.key==='Backspace'||e.key==='Delete'){ held=[]; }
+  if(!gameStarted&&(e.key===' '||e.key==='Enter')&&document.activeElement!==nameInput){
+    tryStart(); e.preventDefault();
+  }
+  if(gameStarted&&(e.key==='Backspace'||e.key==='Delete')){ held=[]; }
 });
-cv.addEventListener('click', ()=>{ if(!gameStarted) gameStarted=true; });
+cv.addEventListener('click', e=>{
+  if(!gameStarted){
+    // check if click is near START button (bottom of card)
+    const rect=cv.getBoundingClientRect();
+    const gy=(e.clientY-rect.top)/(rect.height/H);
+    if(gy>H/2+150) tryStart();
+  }
+});
+nameInput.addEventListener('keydown', e=>{ if(e.key==='Enter') tryStart(); });
 document.addEventListener('keyup', e=>{ keys[e.key]=false; });
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
@@ -441,7 +504,11 @@ function update(dt,t){
   if(!gameStarted||gameOver) return;
 
   timeLeft-=dt;
-  if(timeLeft<=0){ timeLeft=0; gameOver=true; return; }
+  if(timeLeft<=0){
+    timeLeft=0; gameOver=true;
+    if(!scoreSaved){ saveScore(playerName,score); scoreSaved=true; }
+    return;
+  }
 
   spawnTimer-=dt;
   if(spawnTimer<=0){
@@ -596,12 +663,13 @@ function render(t){
 
   // start screen
   if(!gameStarted){
+    positionNameInput();
     cx.fillStyle='rgba(5,5,30,0.88)';cx.fillRect(0,0,W,H);
     const mx=W/2, my=H/2;
-    // card
-    rr(mx-250,my-180,500,340,16,'#0D0D3A',C.gold,2);
-    txt('STARKNET DINER 2026',mx,my-148,18,C.gold,'center',true);
-    txt('Feed the ecosystem. Earn tips. Build the future.',mx,my-122,9,C.grey);
+    // card (taller to fit name input + button)
+    rr(mx-250,my-200,500,440,16,'#0D0D3A',C.gold,2);
+    txt('STARKNET DINER 2026',mx,my-168,18,C.gold,'center',true);
+    txt('Feed the ecosystem. Earn tips. Build the future.',mx,my-142,9,C.grey);
 
     // step rows
     const steps=[
@@ -610,7 +678,7 @@ function render(t){
       { n:'3', col:C.gold,   icon:'🍽', label:'Return to the table → SPACE to serve',   sub:'Faster service = bigger tips! DEL drops held items' },
     ];
     steps.forEach((s,i)=>{
-      const ry=my-82+i*84;
+      const ry=my-96+i*80;
       rr(mx-220,ry,440,70,10,'rgba(255,255,255,0.04)',s.col,1);
       circ(mx-192,ry+35,16,s.col+'33');
       txt(s.n,mx-192,ry+41,13,s.col,'center',true);
@@ -619,30 +687,60 @@ function render(t){
       txt(s.sub,mx-128,ry+44,8,C.grey,'left');
     });
 
+    // name field placeholder (DOM input floats here)
+    txt('YOUR NAME / ALIAS',mx,my+154,7,C.grey+'77');
+    rr(mx-110,my+162,220,34,8,'rgba(255,255,255,0.03)',C.gold+'55',1);
+
     // start button
     const pulse=0.6+0.4*Math.abs(Math.sin(t*2.5));
     cx.globalAlpha=pulse;
-    rr(mx-110,my+174,220,42,10,C.apricot);
+    rr(mx-110,my+206,220,42,10,C.apricot);
     cx.globalAlpha=1;
-    txt('▶  START GAME',mx,my+200,14,'#0D0D3A','center',true);
-    txt('(SPACE or click)',mx,my+230,8,C.grey+'88');
+    txt('▶  START GAME',mx,my+232,14,'#0D0D3A','center',true);
+    txt('SPACE or Enter',mx,my+256,8,C.grey+'88');
     return;
   }
 
   // game over
   if(gameOver){
-    cx.fillStyle='rgba(0,0,0,0.78)';cx.fillRect(0,0,W,H);
-    txt('BUNKER SHIFT OVER',W/2,H/2-44,32,C.gold,'center',true);
-    txt(`Total Tips: $${score}`,W/2,H/2,22,C.mint,'center',true);
-    const grade=score>=300?'LEGENDARY 🏆':score>=200?'GREAT':score>=100?'SOLID':'TRAINEE';
-    txt(grade,W/2,H/2+32,16,C.apricot,'center',true);
-    txt('PRESS R TO PLAY AGAIN',W/2,H/2+64,12,C.white);
+    cx.fillStyle='rgba(0,0,0,0.82)';cx.fillRect(0,0,W,H);
+    // left panel — result
+    rr(W/2-370,H/2-170,340,320,14,'#0D0D3A',C.gold,1.5);
+    txt('BUNKER SHIFT OVER',W/2-200,H/2-136,16,C.gold,'center',true);
+    txt(playerName||'Anonymous',W/2-200,H/2-110,22,C.white,'center',true);
+    txt(`$${score} tips`,W/2-200,H/2-72,32,C.mint,'center',true);
+    const grade=score>=300?'LEGENDARY 🏆':score>=200?'GREAT 🔥':score>=100?'SOLID 👍':'KEEP PRACTISING';
+    txt(grade,W/2-200,H/2-34,15,C.apricot,'center',true);
+    // divider
+    cx.beginPath();cx.moveTo(W/2-350,H/2);cx.lineTo(W/2-50,H/2);
+    cx.strokeStyle=C.grey+'44';cx.lineWidth=1;cx.stroke();
+    txt('PRESS R TO PLAY AGAIN',W/2-200,H/2+100,11,C.white,'center');
+
+    // right panel — leaderboard
+    rr(W/2+30,H/2-170,340,320,14,'#0D0D3A',C.violet,1.5);
+    txt('🏆  LEADERBOARD',W/2+200,H/2-136,13,C.violet,'center',true);
+    const board=getLeaderboard();
+    if(board.length===0){
+      txt('No scores yet',W/2+200,H/2-60,10,C.grey);
+    } else {
+      board.forEach((entry,i)=>{
+        const ey=H/2-100+i*50;
+        const isCurrent=entry.name===playerName&&entry.score===score;
+        const rowCol=isCurrent?C.gold:C.white;
+        txt(`${i+1}.`,W/2+55,ey+8,11,C.grey,'left');
+        txt(entry.name.substring(0,14),W/2+72,ey+8,11,rowCol,'left',isCurrent);
+        txt(`$${entry.score}`,W/2+360,ey+8,11,isCurrent?C.gold:C.mint,'right',isCurrent);
+        txt(entry.date,W/2+72,ey+22,7,C.grey+'77','left');
+      });
+    }
   }
 }
 
 // ── RESTART ───────────────────────────────────────────────────────────────────
 function restart(){
   score=0;timeLeft=120;gameOver=false;gameStarted=false;combo=0;
+  scoreSaved=false; playerName=''; nameInput.value='';
+  positionNameInput(); nameInput.focus();
   held=[];spawnTimer=3;feedback=[];waitQueue=[];
   player.x=DINING.x+DINING.w/2;player.y=DINING.y+DINING.h/2;
   TABLES.forEach(t=>{ t.customer=null;t.servedFlash=0; });
@@ -659,6 +757,9 @@ function loop(ts){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(ts=>{ lastTime=ts; requestAnimationFrame(loop); });
+// show name input immediately on load (before rAF fires)
+window.addEventListener('load', ()=>{ positionNameInput(); nameInput.focus(); });
+window.addEventListener('resize', ()=>{ if(!gameStarted) positionNameInput(); });
 </script>
 </body>
 </html>
