@@ -1,0 +1,765 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Starknet Diner 2026</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      background:#0C0C4F;
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      height:100vh; overflow:hidden; user-select:none;
+    }
+    #hud {
+      color:#F6BD4B; font-family:monospace; font-size:12px;
+      display:flex; gap:28px; padding:2px 0;
+    }
+    canvas { display:block; max-width:100%; height:auto; }
+    #nameWrap {
+      position:absolute; display:none; flex-direction:column; align-items:center; gap:4px;
+    }
+    #nameInput {
+      background:#0D0D3A; border:1.5px solid #F6BD4B; color:#F6BD4B;
+      font-family:monospace; font-size:13px; text-align:center;
+      border-radius:8px; padding:7px 14px; outline:none; width:220px;
+    }
+    #nameInput::placeholder { color:#5A5A8A; }
+    #nameLabel { color:#5A5A8A; font-family:monospace; font-size:10px; }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <span>TIPS $<span id="score">0</span></span>
+    <span>TIME <span id="timer">120</span>s</span>
+    <span>COMBO ×<span id="combo">0</span></span>
+    <span>HELD: <span id="held">—</span></span>
+    <span style="color:#6FD6B5">SPACE = interact</span>
+  </div>
+  <canvas id="c" width="900" height="560"></canvas>
+  <div id="nameWrap">
+    <label id="nameLabel">YOUR NAME / ALIAS</label>
+    <input id="nameInput" type="text" maxlength="20" placeholder="e.g. CryptoChef" autocomplete="off" />
+  </div>
+
+<script>
+// ── PALETTE ──────────────────────────────────────────────────────────────────
+const C = {
+  navy:'#131365', apricot:'#EC796B', gold:'#F6BD4B',
+  violet:'#8A6BE8', mint:'#6FD6B5', skin:'#FCE0CF',
+  night:'#0C0C4F', white:'#FFFFFF', teal:'#3DD6F5',
+  grey:'#5A5A8A', floor:'#0F1035', queue:'#0A0A28',
+};
+
+// ── RECIPES ──────────────────────────────────────────────────────────────────
+const RECIPES = {
+  strkbtc: { name:'strkBTC',  color:C.gold,    zone:'BTCFi',
+    ings:['May 2026','Private BTC','Self-custody'] },
+  strk20:  { name:'STRK20',   color:C.violet,  zone:'Privacy',
+    ings:['Shield ERC20','Compliant DeFi','Move privately'] },
+  btcfi:   { name:'BTCFi',    color:C.mint,    zone:'Ecosystem',
+    ings:['BTC on Starknet','Cross-chain DeFi','Lending + yield'] },
+  shinobi: { name:'Shinobi',  color:C.apricot, zone:'Protocol',
+    ings:['Privacy Layer','Apr 2026','Powers STRK20'] },
+};
+const RK = Object.keys(RECIPES);
+
+// ── CANVAS ───────────────────────────────────────────────────────────────────
+const cv = document.getElementById('c');
+const cx = cv.getContext('2d');
+const W = 900, H = 560;
+
+// ── ZONES ─────────────────────────────────────────────────────────────────────
+const DINING = { x:90, y:48, w:720, h:330 }; // main dining room
+const QUEUE  = { x:90, y:DINING.y+DINING.h+14, w:720, h:148 }; // waiting area
+
+// ── TABLES (4, in dining room, inset from walls) ──────────────────────────────
+const TW=148, TH=88;
+const TABLES = [
+  { id:'strkbtc', x:DINING.x+96,              y:DINING.y+30 },
+  { id:'strk20',  x:DINING.x+DINING.w-TW-96,  y:DINING.y+30 },
+  { id:'btcfi',   x:DINING.x+96,              y:DINING.y+DINING.h-TH-30 },
+  { id:'shinobi', x:DINING.x+DINING.w-TW-96,  y:DINING.y+DINING.h-TH-30 },
+].map(t=>({ ...t, w:TW, h:TH, customer:null, servedFlash:0 }));
+
+// ── STATIONS — on the INNER walls of the dining room (always visible) ─────────
+//  strkBTC → left inner wall   |  strk20 → right inner wall
+//  BTCFi   → top inner wall    |  Shinobi → bottom inner wall
+const SW=74, SH=28;
+function makeStations(){
+  const s=[];
+  // LEFT wall stations — sit at x=DINING.x (inside floor)
+  const yOff=[72,166,260];
+  RECIPES.strkbtc.ings.forEach((ing,i)=>s.push({
+    x:DINING.x, y:DINING.y+yOff[i], w:SW, h:SH, ing, recipe:'strkbtc'
+  }));
+  // RIGHT wall stations — x=DINING.x+DINING.w-SW
+  RECIPES.strk20.ings.forEach((ing,i)=>s.push({
+    x:DINING.x+DINING.w-SW, y:DINING.y+yOff[i], w:SW, h:SH, ing, recipe:'strk20'
+  }));
+  // TOP wall stations — y=DINING.y (inside floor)
+  const xOff=[100,275,450];
+  RECIPES.btcfi.ings.forEach((ing,i)=>s.push({
+    x:DINING.x+xOff[i], y:DINING.y, w:SW+10, h:SH, ing, recipe:'btcfi'
+  }));
+  // BOTTOM wall stations — y=DINING.y+DINING.h-SH
+  RECIPES.shinobi.ings.forEach((ing,i)=>s.push({
+    x:DINING.x+xOff[i], y:DINING.y+DINING.h-SH, w:SW+10, h:SH, ing, recipe:'shinobi'
+  }));
+  return s;
+}
+const STATIONS = makeStations();
+
+// Queue entrance slots (3 seats in queue area)
+const Q_SLOTS = [
+  { x:QUEUE.x+80,  y:QUEUE.y+QUEUE.h/2 },
+  { x:QUEUE.x+280, y:QUEUE.y+QUEUE.h/2 },
+  { x:QUEUE.x+480, y:QUEUE.y+QUEUE.h/2 },
+];
+
+// ── GAME STATE ────────────────────────────────────────────────────────────────
+let score=0, timeLeft=120, gameOver=false, gameStarted=false, combo=0;
+let playerName='', scoreSaved=false;
+
+// ── LEADERBOARD ───────────────────────────────────────────────────────────────
+function saveScore(name,pts){
+  try{
+    const board=JSON.parse(localStorage.getItem('snd26-scores')||'[]');
+    board.push({ name:name||'Anonymous', score:pts, date:new Date().toLocaleDateString() });
+    board.sort((a,b)=>b.score-a.score);
+    localStorage.setItem('snd26-scores',JSON.stringify(board.slice(0,10)));
+  }catch(e){}
+}
+function getLeaderboard(){
+  try{ return JSON.parse(localStorage.getItem('snd26-scores')||'[]').slice(0,5); }
+  catch(e){ return []; }
+}
+
+// ── NAME INPUT OVERLAY ────────────────────────────────────────────────────────
+const nameWrap=document.getElementById('nameWrap');
+const nameInput=document.getElementById('nameInput');
+
+function positionNameInput(){
+  const rect=cv.getBoundingClientRect();
+  const sx=rect.width/W, sy=rect.height/H;
+  // align with the canvas placeholder box at canvas y = H/2+162
+  const cx2=rect.left+W/2*sx, cy2=rect.top+(H/2+162)*sy;
+  nameWrap.style.left=`${cx2-110*sx}px`;
+  nameWrap.style.top=`${cy2}px`;
+  nameWrap.style.position='fixed';
+  nameWrap.style.display='flex';
+}
+function hideNameInput(){ nameWrap.style.display='none'; }
+let held=[];            // ingredient names being held (max 3)
+let waitQueue=[];       // customers waiting at entrance
+let feedback=[];        // floating tip texts
+let lastTime=0, spawnTimer=4;
+
+const player = {
+  x:DINING.x+DINING.w/2,
+  y:DINING.y+DINING.h/2,
+  r:14, speed:188,
+};
+
+// ── INPUT ─────────────────────────────────────────────────────────────────────
+const keys={};
+let spaceJustPressed=false, spacePrev=false;
+function tryStart(){
+  const val=nameInput.value.trim();
+  if(!val){ nameInput.style.borderColor='#EC796B'; nameInput.focus(); return; }
+  playerName=val;
+  nameInput.style.borderColor='#F6BD4B';
+  hideNameInput();
+  gameStarted=true;
+}
+document.addEventListener('keydown', e=>{
+  keys[e.key]=true;
+  if((e.key==='r'||e.key==='R')&&gameOver) restart();
+  if(!gameStarted&&(e.key===' '||e.key==='Enter')&&document.activeElement!==nameInput){
+    tryStart(); e.preventDefault();
+  }
+  if(gameStarted&&(e.key==='Backspace'||e.key==='Delete')){ held=[]; }
+});
+cv.addEventListener('click', e=>{
+  if(!gameStarted){
+    // check if click is near START button (bottom of card)
+    const rect=cv.getBoundingClientRect();
+    const gy=(e.clientY-rect.top)/(rect.height/H);
+    if(gy>H/2+150) tryStart();
+  }
+});
+nameInput.addEventListener('keydown', e=>{ if(e.key==='Enter') tryStart(); });
+document.addEventListener('keyup', e=>{ keys[e.key]=false; });
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function rr(x,y,w,h,r,fill,stroke,lw){
+  cx.beginPath();cx.roundRect(x,y,w,h,r??5);
+  if(fill){cx.fillStyle=fill;cx.fill();}
+  if(stroke){cx.strokeStyle=stroke;cx.lineWidth=lw??2;cx.stroke();}
+}
+function circ(x,y,r,fill,stroke,lw){
+  cx.beginPath();cx.arc(x,y,r,0,Math.PI*2);
+  if(fill){cx.fillStyle=fill;cx.fill();}
+  if(stroke){cx.strokeStyle=stroke;cx.lineWidth=lw??2;cx.stroke();}
+}
+function txt(str,x,y,sz,col,align,bold){
+  cx.font=`${bold?'bold ':''}${sz}px monospace`;
+  cx.fillStyle=col||C.white;cx.textAlign=align||'center';
+  cx.fillText(str,x,y);
+}
+function dist(ax,ay,bx,by){ return Math.hypot(bx-ax,by-ay); }
+function tableCenter(t){ return [t.x+t.w/2, t.y+t.h/2]; }
+function stCenter(s){ return [s.x+s.w/2, s.y+s.h/2]; }
+
+// ── SPAWN ─────────────────────────────────────────────────────────────────────
+function spawnCustomer(){
+  if(waitQueue.length>=3) return;
+  const type=RK[Math.floor(Math.random()*RK.length)];
+  waitQueue.push({ type, waitPatience:18, maxWait:18, dinePatience:0, maxDine:20 });
+}
+
+// ── INTERACTIONS ──────────────────────────────────────────────────────────────
+// Returns nearest interactive target and what SPACE would do
+function nearestInteraction(){
+  let best=null, bestDist=Infinity;
+
+  // 1. Waiting customer in queue → seat
+  waitQueue.forEach((cust,i)=>{
+    if(i>=Q_SLOTS.length) return;
+    const qx=Q_SLOTS[i].x, qy=Q_SLOTS[i].y;
+    const d=dist(player.x,player.y,qx,qy);
+    if(d<player.r+58&&d<bestDist){
+      bestDist=d;
+      best={ kind:'seat', cust, qx, qy };
+    }
+  });
+
+  // 2. Ingredient station → pick up
+  if(held.length<3){
+    STATIONS.forEach(st=>{
+      const [sx,sy]=stCenter(st);
+      const d=dist(player.x,player.y,sx,sy);
+      if(d<player.r+54&&d<bestDist&&!held.includes(st.ing)){
+        bestDist=d;
+        best={ kind:'pickup', st };
+      }
+    });
+  }
+
+  // 3. Table with seated customer + player has full recipe → serve
+  TABLES.forEach(table=>{
+    if(!table.customer) return;
+    const [tx,ty]=tableCenter(table);
+    const d=dist(player.x,player.y,tx,ty);
+    const rec=RECIPES[table.id];
+    if(d<player.r+70&&d<bestDist&&rec.ings.every(i=>held.includes(i))){
+      bestDist=d;
+      best={ kind:'serve', table };
+    }
+  });
+
+  // 4. Near table with customer but missing ingredients → hint
+  if(!best){
+    TABLES.forEach(table=>{
+      if(!table.customer) return;
+      const [tx,ty]=tableCenter(table);
+      const d=dist(player.x,player.y,tx,ty);
+      if(d<player.r+70&&d<bestDist){
+        bestDist=d;
+        best={ kind:'hint', table };
+      }
+    });
+  }
+
+  return best;
+}
+
+function doInteract(target){
+  if(!target) return;
+
+  if(target.kind==='seat'){
+    // find empty table
+    const empty=TABLES.filter(t=>!t.customer);
+    if(!empty.length) return;
+    const table=empty[Math.floor(Math.random()*empty.length)];
+    const cust=target.cust;
+    table.customer={ type:cust.type, patience:20, maxPatience:20 };
+    waitQueue.splice(waitQueue.indexOf(cust),1);
+    feedback.push({ x:table.x+TW/2, y:table.y-10, text:'Seated!', col:C.mint, life:1.0, sz:10 });
+  }
+
+  if(target.kind==='pickup'){
+    held.push(target.st.ing);
+    const col=RECIPES[target.st.recipe].color;
+    feedback.push({ x:player.x, y:player.y-28, text:'+'+target.st.ing.substring(0,10), col, life:0.9, sz:9 });
+    document.getElementById('held').textContent=held.map(h=>h.substring(0,7)).join(', ');
+  }
+
+  if(target.kind==='serve'){
+    const table=target.table;
+    const rec=RECIPES[table.id];
+    const pRatio=table.customer.patience/table.customer.maxPatience;
+    const tip=Math.round(10+25*pRatio)+(combo>=3?8:0);
+    score+=tip; combo++;
+    const msg=combo>=3?`$${tip} ×${combo} COMBO!`:`$${tip} tips!`;
+    feedback.push({ x:table.x+TW/2, y:table.y-20, text:msg, col:combo>=3?C.gold:C.mint, life:1.8, sz:combo>=3?16:13 });
+    rec.ings.forEach(i=>{ const idx=held.indexOf(i); if(idx>=0) held.splice(idx,1); });
+    table.customer=null;
+    table.servedFlash=1.5;
+    document.getElementById('score').textContent=score;
+    document.getElementById('combo').textContent=combo;
+    document.getElementById('held').textContent=held.length?held.map(h=>h.substring(0,7)).join(', '):'—';
+  }
+}
+
+// ── DRAWING: PLAYER ──────────────────────────────────────────────────────────
+function drawPlayer(x,y,t){
+  const bob=Math.sin(t*3.2)*2;
+  const blink=Math.sin(t*0.6)>0.92;
+  x=Math.round(x); y=Math.round(y+bob);
+
+  cx.beginPath();cx.ellipse(x,y+16,11,3.5,0,0,Math.PI*2);
+  cx.fillStyle='rgba(0,0,0,0.3)';cx.fill();
+
+  rr(x-7,y+6,6,12,2,'#1E1055'); rr(x+1,y+6,6,12,2,'#1E1055');
+  rr(x-9,y+16,8,5,2,'#120A30'); rr(x+1,y+16,8,5,2,'#120A30');
+  rr(x-9,y-6,18,14,3,C.apricot);
+  rr(x-3,y-6,6,6,2,'#ffffff22');
+  circ(x,y-18,13,C.skin);
+  circ(x,y-18,13,null,C.apricot,1.2);
+  cx.beginPath();cx.arc(x,y-20,13,Math.PI+0.2,Math.PI*2-0.2);
+  cx.fillStyle='#1E1055';cx.fill();
+  rr(x-14,y-21,28,5,2,'#131365');
+  rr(x-15,y-19,4,8,2,'#444488'); rr(x+11,y-19,4,8,2,'#444488');
+  cx.beginPath();cx.arc(x,y-20,15,Math.PI+0.1,Math.PI*2-0.1);
+  cx.strokeStyle='#444488';cx.lineWidth=2.5;cx.stroke();
+
+  if(!blink){
+    circ(x-4,y-18,2.5,'#1A1A3A'); circ(x+4,y-18,2.5,'#1A1A3A');
+    circ(x-3,y-19,1,C.white);     circ(x+5,y-19,1,C.white);
+    rr(x-7.5,y-21,7,6,2,null,'rgba(255,255,255,0.3)',1);
+    rr(x+0.5,y-21,7,6,2,null,'rgba(255,255,255,0.3)',1);
+  } else {
+    cx.beginPath();cx.moveTo(x-6,y-18);cx.lineTo(x-2,y-18);
+    cx.moveTo(x+2,y-18);cx.lineTo(x+6,y-18);
+    cx.strokeStyle='#1A1A3A';cx.lineWidth=1.5;cx.stroke();
+  }
+
+  // held ingredient cards
+  const hn=held.length;
+  held.forEach((h,i)=>{
+    const hx=x+(i-(hn-1)/2)*30;
+    const hy=y-42-Math.sin(t*2.2+i*1.1)*3;
+    rr(hx-22,hy-9,44,18,4,'#12123A',C.gold,1.5);
+    txt(h.substring(0,8),hx,hy+5,7,C.gold);
+  });
+}
+
+// ── DRAWING: CUSTOMER (dining or waiting) ────────────────────────────────────
+const HAIR_COL = { strkbtc:'#8B6914', strk20:'#3A1468', btcfi:'#0A3A1A', shinobi:'#1A1A26' };
+const BODY_COL = { strkbtc:'#7A5810', strk20:'#4A2A88', btcfi:'#1A5A30', shinobi:'#4A2020' };
+
+function drawCustomer(x,y,type,patience,maxP,t,isWaiting){
+  const col=RECIPES[type].color;
+  const urgent=patience/maxP<0.35;
+  const shakeX=urgent?Math.sin(t*9)*1.5:0;
+  x=Math.round(x+shakeX); y=Math.round(y+Math.sin(t*2.1+x*0.01)*1.5);
+
+  cx.beginPath();cx.ellipse(x,y+10,7,2.5,0,0,Math.PI*2);
+  cx.fillStyle='rgba(0,0,0,0.22)';cx.fill();
+
+  rr(x-5,y+4,4,9,1,BODY_COL[type]); rr(x+1,y+4,4,9,1,BODY_COL[type]);
+  rr(x-7,y-5,14,11,3,BODY_COL[type]);
+  circ(x,y-14,10,C.skin);
+  circ(x,y-14,10,null,col,1.2);
+  cx.beginPath();cx.arc(x,y-16,10,Math.PI+0.1,Math.PI*2-0.1);
+  cx.fillStyle=HAIR_COL[type];cx.fill();
+  circ(x-3,y-14,1.8,'#1A1A3A'); circ(x+3,y-14,1.8,'#1A1A3A');
+
+  // patience hearts
+  const hc=3, filled=Math.round((patience/maxP)*hc);
+  for(let i=0;i<hc;i++){
+    const hx=x+(i-1)*10, hy=y-30;
+    circ(hx,hy,4,i<filled?(urgent?'#FF2222':'#FF4455'):'#2A2A4A');
+  }
+
+  if(isWaiting){
+    // patience bar below customer
+    const bw=44, bh=5;
+    rr(x-bw/2,y+16,bw,bh,2,'#1A1A36');
+    const pct=patience/maxP;
+    rr(x-bw/2,y+16,bw*pct,bh,2,pct>0.5?C.mint:pct>0.25?C.gold:'#FF4455');
+    // speech bubble
+    rr(x+12,y-30,56,14,3,'rgba(16,16,50,0.9)',col,1);
+    txt('Table for 1',x+40,y-20,7,col);
+  } else {
+    // show recipe wanted
+    rr(x+12,y-30,54,14,3,'rgba(16,16,50,0.9)',col,1);
+    txt(RECIPES[type].name,x+39,y-20,8,col);
+  }
+}
+
+// ── DRAWING: TABLE ───────────────────────────────────────────────────────────
+function drawTable(table,t,isServeTarget){
+  const {x,y,w,h,id,customer,servedFlash}=table;
+  const rec=RECIPES[id];
+  const urgent=customer&&customer.patience/customer.maxPatience<0.35;
+
+  if(customer){
+    const pulse=0.5+0.5*Math.sin(t*(urgent?8:3));
+    cx.beginPath();cx.roundRect(x-6,y-6,w+12,h+12,13);
+    cx.strokeStyle=urgent?`rgba(255,50,50,${pulse*0.7})`:`rgba(255,220,80,${pulse*0.5})`;
+    cx.lineWidth=2;cx.stroke();
+  }
+
+  if(isServeTarget){ cx.shadowColor=rec.color; cx.shadowBlur=20; }
+  if(servedFlash>0){ cx.shadowColor=C.mint;    cx.shadowBlur=22; }
+
+  rr(x,y,w,h,8,'#161640',rec.color,2);
+  cx.shadowBlur=0;
+
+  txt(rec.name, x+w/2,y+16,11,rec.color,'center',true);
+  txt(rec.zone, x+w/2,y+28,8,C.grey);
+
+  // ingredient tags — gold highlight if player holds this one
+  const iw=(w-18)/3;
+  rec.ings.forEach((ing,i)=>{
+    const ix=x+8+i*(iw+1), iy=y+34;
+    const have=held.includes(ing);
+    rr(ix,iy,iw,22,3,
+      have?'rgba(255,220,80,0.18)':'rgba(255,255,255,0.05)',
+      have?C.gold:null, 1
+    );
+    txt(ing.substring(0,9),ix+iw/2,iy+15,7,have?C.gold:C.grey);
+    if(have) txt('✓',ix+iw-5,iy+9,8,C.gold);
+  });
+
+  if(servedFlash>0){
+    cx.globalAlpha=Math.min(1,servedFlash);
+    circ(x+w/2,y+h/2,24,C.mint+'55');
+    txt('✓',x+w/2,y+h/2+8,20,C.mint,'center',true);
+    cx.globalAlpha=1;
+  }
+
+  if(customer){
+    drawCustomer(x+w/2,y+h-16,customer.type,customer.patience,customer.maxPatience,t,false);
+  }
+}
+
+// ── DRAWING: STATION ─────────────────────────────────────────────────────────
+function drawStation(st,isTarget){
+  const col=RECIPES[st.recipe].color;
+  const have=held.includes(st.ing);
+  if(isTarget&&!have){ cx.shadowColor=col; cx.shadowBlur=12; }
+  rr(st.x,st.y,st.w,st.h,4,'#0E0E2E',
+    isTarget&&!have?col:have?'#2A2A50':col,
+    isTarget&&!have?2:1
+  );
+  cx.shadowBlur=0;
+  const short=st.ing.length>10?st.ing.substring(0,9)+'…':st.ing;
+  txt(short,st.x+st.w/2,st.y+st.h/2+5,st.w>72?8:7,have?'#3A3A5A':col);
+  if(isTarget&&!have) txt('▶ PICK UP ◀',st.x+st.w/2,st.y+SH+12,7,col+'CC');
+}
+
+// ── DRAWING: QUEUE AREA ──────────────────────────────────────────────────────
+function drawQueueArea(t,seatTarget){
+  rr(QUEUE.x,QUEUE.y,QUEUE.w,QUEUE.h,10,C.queue);
+  // door marker
+  txt('ENTRANCE →',QUEUE.x+QUEUE.w-10,QUEUE.y+16,9,C.grey+'88','right');
+  txt('DINING ROOM',QUEUE.x+QUEUE.w/2,QUEUE.y+QUEUE.h-10,8,C.grey+'55');
+
+  // Queue slots
+  Q_SLOTS.forEach((slot,i)=>{
+    const cust=waitQueue[i];
+    if(cust){
+      const isSeatTarget=seatTarget&&seatTarget.cust===cust;
+      if(isSeatTarget){ cx.shadowColor=C.mint; cx.shadowBlur=14; }
+      drawCustomer(slot.x,slot.y-10,cust.type,cust.waitPatience,cust.maxWait,t,true);
+      cx.shadowBlur=0;
+      if(isSeatTarget) txt('▶ SEAT ◀',slot.x,slot.y+28,8,C.mint+'CC');
+    } else {
+      circ(slot.x,slot.y,20,'#1A1A36');
+      txt('EMPTY',slot.x,slot.y+5,7,C.grey+'66');
+    }
+  });
+}
+
+// ── DRAWING: ACTION PROMPT ────────────────────────────────────────────────────
+function drawPrompt(target){
+  if(!target) return;
+  const py=H-18;
+  if(target.kind==='hint'){
+    const rec=RECIPES[target.table.id];
+    const missing=rec.ings.filter(i=>!held.includes(i));
+    txt(`Need: ${missing.map(m=>m.substring(0,11)).join(' · ')}`, W/2, py, 10, rec.color, 'center', true);
+    return;
+  }
+  const labels={ seat:'SPACE to seat customer', pickup:'SPACE to pick up', serve:'SPACE to serve! 🍽' };
+  const cols={ seat:C.mint, pickup:RECIPES[target.st?.recipe||'strkbtc']?.color||C.gold, serve:C.gold };
+  txt(labels[target.kind]||'', W/2, py, 11, cols[target.kind], 'center', true);
+}
+
+// ── UPDATE ────────────────────────────────────────────────────────────────────
+function update(dt,t){
+  if(!gameStarted||gameOver) return;
+
+  timeLeft-=dt;
+  if(timeLeft<=0){
+    timeLeft=0; gameOver=true;
+    if(!scoreSaved){ saveScore(playerName,score); scoreSaved=true; }
+    return;
+  }
+
+  spawnTimer-=dt;
+  if(spawnTimer<=0){
+    spawnCustomer();
+    const rush=timeLeft<60?1.7:timeLeft<90?1.2:1.0;
+    spawnTimer=(3+Math.random()*3)/rush;
+  }
+
+  // detect SPACE press
+  const spaceDown=keys[' ']||keys['Space'];
+  spaceJustPressed=spaceDown&&!spacePrev;
+  spacePrev=spaceDown;
+
+  // movement — player confined to dining room AND queue area
+  let dx=0,dy=0;
+  if(keys['ArrowLeft'] ||keys['a']||keys['A']) dx-=1;
+  if(keys['ArrowRight']||keys['d']||keys['D']) dx+=1;
+  if(keys['ArrowUp']   ||keys['w']||keys['W']) dy-=1;
+  if(keys['ArrowDown'] ||keys['s']||keys['S']) dy+=1;
+  if(dx&&dy){ dx*=0.707; dy*=0.707; }
+
+  // combined bounding box: dining + queue (they share x range)
+  const minX=DINING.x+player.r, maxX=DINING.x+DINING.w-player.r;
+  const minY=DINING.y+player.r, maxY=QUEUE.y+QUEUE.h-player.r;
+  player.x=Math.max(minX,Math.min(maxX, player.x+dx*player.speed*dt));
+  player.y=Math.max(minY,Math.min(maxY, player.y+dy*player.speed*dt));
+
+  // interact
+  if(spaceJustPressed){
+    doInteract(nearestInteraction());
+  }
+
+  // drain patience — waiting queue
+  waitQueue.forEach((cust,i)=>{
+    cust.waitPatience-=dt;
+    if(cust.waitPatience<=0){
+      combo=0;
+      document.getElementById('combo').textContent=0;
+      const qx=i<Q_SLOTS.length?Q_SLOTS[i].x:QUEUE.x+200;
+      feedback.push({ x:qx, y:QUEUE.y+30, text:'Too slow! 😤', col:'#FF4455', life:1.6, sz:11 });
+    }
+  });
+  waitQueue=waitQueue.filter(c=>c.waitPatience>0);
+
+  // drain patience — seated customers
+  TABLES.forEach(table=>{
+    if(!table.customer) return;
+    table.customer.patience-=dt;
+    if(table.customer.patience<=0){
+      table.customer=null; combo=0;
+      feedback.push({ x:DINING.x+DINING.w/2, y:DINING.y+DINING.h/2,
+        text:'Customer left! Combo reset.', col:'#FF4455', life:1.4, sz:10 });
+    }
+    if(table.servedFlash>0) table.servedFlash-=dt;
+  });
+
+  feedback=feedback.filter(f=>{ f.life-=dt; f.y-=22*dt; return f.life>0; });
+
+  const timerEl=document.getElementById('timer');
+  timerEl.textContent=Math.ceil(timeLeft);
+  timerEl.style.color=timeLeft<30?'#FF4455':timeLeft<60?'#F6BD4B':'';
+}
+
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function render(t){
+  cx.clearRect(0,0,W,H);
+  cx.fillStyle=C.night;cx.fillRect(0,0,W,H);
+
+  // dining room floor
+  rr(DINING.x,DINING.y,DINING.w,DINING.h,10,C.floor);
+  cx.strokeStyle='rgba(255,255,255,0.025)';cx.lineWidth=1;
+  for(let gx=DINING.x+40;gx<DINING.x+DINING.w;gx+=40){
+    cx.beginPath();cx.moveTo(gx,DINING.y);cx.lineTo(gx,DINING.y+DINING.h);cx.stroke();
+  }
+  for(let gy=DINING.y+40;gy<DINING.y+DINING.h;gy+=40){
+    cx.beginPath();cx.moveTo(DINING.x,gy);cx.lineTo(DINING.x+DINING.w,gy);cx.stroke();
+  }
+
+  // wall station zone labels (inside floor edges)
+  txt('strkBTC →', DINING.x+SW+4, DINING.y+DINING.h/2, 7, RECIPES.strkbtc.color+'77', 'left');
+  txt('← strk20', DINING.x+DINING.w-SW-4, DINING.y+DINING.h/2, 7, RECIPES.strk20.color+'77', 'right');
+  txt('BTCFi ↓',  DINING.x+DINING.w/2, DINING.y+SH+12, 7, RECIPES.btcfi.color+'77');
+  txt('Shinobi ↑', DINING.x+DINING.w/2, DINING.y+DINING.h-SH-6, 7, RECIPES.shinobi.color+'77');
+
+  // identify nearest interaction
+  const target=nearestInteraction();
+  const seatTarget=target?.kind==='seat'?target:null;
+  const pickupTarget=target?.kind==='pickup'?target:null;
+  const serveTargetId=target?.kind==='serve'?target.table.id:null;
+
+  // stations
+  STATIONS.forEach(st=>drawStation(st, pickupTarget?.st===st));
+
+  // tables
+  TABLES.forEach(tbl=>drawTable(tbl,t,tbl.id===serveTargetId));
+
+  // queue area (below dining room)
+  drawQueueArea(t,seatTarget);
+
+  // arrow guide → matching table when full recipe held
+  if(held.length===3){
+    TABLES.forEach(table=>{
+      if(!table.customer) return;
+      const rec=RECIPES[table.id];
+      if(rec.ings.every(i=>held.includes(i))){
+        const [tx,ty]=tableCenter(table);
+        const angle=Math.atan2(ty-player.y,tx-player.x);
+        const ar=32;
+        const ax=player.x+Math.cos(angle)*ar;
+        const ay=player.y+Math.sin(angle)*ar;
+        cx.save();
+        cx.translate(ax,ay);
+        cx.rotate(angle);
+        cx.globalAlpha=0.5+0.5*Math.abs(Math.sin(t*5));
+        cx.strokeStyle=rec.color; cx.lineWidth=3; cx.lineCap='round';
+        cx.beginPath();cx.moveTo(0,0);cx.lineTo(22,0);cx.stroke();
+        cx.beginPath();cx.moveTo(22,0);cx.lineTo(14,-6);cx.moveTo(22,0);cx.lineTo(14,6);cx.stroke();
+        cx.restore();
+        cx.globalAlpha=1;
+      }
+    });
+  }
+
+  // player (drawn on top)
+  drawPlayer(player.x,player.y,t);
+
+  // feedback floats
+  feedback.forEach(f=>{
+    cx.globalAlpha=Math.min(1,f.life*3);
+    txt(f.text,f.x,f.y,f.sz||12,f.col,'center',true);
+    cx.globalAlpha=1;
+  });
+
+  // action prompt
+  drawPrompt(target);
+
+  // title
+  txt('STARKNET DINER 2026', W/2, 18, 13, C.gold, 'center', true);
+
+  // mini recipe guide — compact top-right
+  const gx=W-8;
+  txt('RECIPES', gx-70, DINING.y+12, 8, C.grey+'AA', 'right', true);
+  RK.forEach((key,i)=>{
+    const rec=RECIPES[key];
+    txt(`${rec.name}:`, gx-145, DINING.y+24+i*17, 8, rec.color, 'right', true);
+    txt(rec.ings.map(s=>s.substring(0,8)).join(' · '), gx, DINING.y+24+i*17, 7, C.grey, 'right');
+  });
+
+  // instructions strip (top of queue area)
+  txt('① Walk down to queue → SPACE seat customer     ② Collect 3 ingredients → SPACE at station     ③ Return to table → SPACE serve',
+    QUEUE.x+QUEUE.w/2, QUEUE.y-6, 8, C.grey+'99');
+
+  // start screen
+  if(!gameStarted){
+    positionNameInput();
+    cx.fillStyle='rgba(5,5,30,0.88)';cx.fillRect(0,0,W,H);
+    const mx=W/2, my=H/2;
+    // card (taller to fit name input + button)
+    rr(mx-250,my-200,500,440,16,'#0D0D3A',C.gold,2);
+    txt('STARKNET DINER 2026',mx,my-168,18,C.gold,'center',true);
+    txt('Feed the ecosystem. Earn tips. Build the future.',mx,my-142,9,C.grey);
+
+    // step rows
+    const steps=[
+      { n:'1', col:C.mint,   icon:'👥', label:'Walk to queue → SPACE to seat a diner',  sub:'Arrow keys to move · any empty table gets filled' },
+      { n:'2', col:C.violet, icon:'🧪', label:'Check the table — it shows the dish they want', sub:'Grab those 3 ingredients from the matching wall station' },
+      { n:'3', col:C.gold,   icon:'🍽', label:'Return to the table → SPACE to serve',   sub:'Faster service = bigger tips! DEL drops held items' },
+    ];
+    steps.forEach((s,i)=>{
+      const ry=my-96+i*80;
+      rr(mx-220,ry,440,70,10,'rgba(255,255,255,0.04)',s.col,1);
+      circ(mx-192,ry+35,16,s.col+'33');
+      txt(s.n,mx-192,ry+41,13,s.col,'center',true);
+      txt(s.icon,mx-155,ry+40,18,C.white,'left');
+      txt(s.label,mx-128,ry+26,11,s.col,'left',true);
+      txt(s.sub,mx-128,ry+44,8,C.grey,'left');
+    });
+
+    // name field placeholder (DOM input floats here)
+    txt('YOUR NAME / ALIAS',mx,my+154,7,C.grey+'77');
+    rr(mx-110,my+162,220,34,8,'rgba(255,255,255,0.03)',C.gold+'55',1);
+
+    // start button
+    const pulse=0.6+0.4*Math.abs(Math.sin(t*2.5));
+    cx.globalAlpha=pulse;
+    rr(mx-110,my+206,220,42,10,C.apricot);
+    cx.globalAlpha=1;
+    txt('▶  START GAME',mx,my+232,14,'#0D0D3A','center',true);
+    txt('SPACE or Enter',mx,my+256,8,C.grey+'88');
+    return;
+  }
+
+  // game over
+  if(gameOver){
+    cx.fillStyle='rgba(0,0,0,0.82)';cx.fillRect(0,0,W,H);
+    // left panel — result
+    rr(W/2-370,H/2-170,340,320,14,'#0D0D3A',C.gold,1.5);
+    txt('BUNKER SHIFT OVER',W/2-200,H/2-136,16,C.gold,'center',true);
+    txt(playerName||'Anonymous',W/2-200,H/2-110,22,C.white,'center',true);
+    txt(`$${score} tips`,W/2-200,H/2-72,32,C.mint,'center',true);
+    const grade=score>=300?'LEGENDARY 🏆':score>=200?'GREAT 🔥':score>=100?'SOLID 👍':'KEEP PRACTISING';
+    txt(grade,W/2-200,H/2-34,15,C.apricot,'center',true);
+    // divider
+    cx.beginPath();cx.moveTo(W/2-350,H/2);cx.lineTo(W/2-50,H/2);
+    cx.strokeStyle=C.grey+'44';cx.lineWidth=1;cx.stroke();
+    txt('PRESS R TO PLAY AGAIN',W/2-200,H/2+100,11,C.white,'center');
+
+    // right panel — leaderboard
+    rr(W/2+30,H/2-170,340,320,14,'#0D0D3A',C.violet,1.5);
+    txt('🏆  LEADERBOARD',W/2+200,H/2-136,13,C.violet,'center',true);
+    const board=getLeaderboard();
+    if(board.length===0){
+      txt('No scores yet',W/2+200,H/2-60,10,C.grey);
+    } else {
+      board.forEach((entry,i)=>{
+        const ey=H/2-100+i*50;
+        const isCurrent=entry.name===playerName&&entry.score===score;
+        const rowCol=isCurrent?C.gold:C.white;
+        txt(`${i+1}.`,W/2+55,ey+8,11,C.grey,'left');
+        txt(entry.name.substring(0,14),W/2+72,ey+8,11,rowCol,'left',isCurrent);
+        txt(`$${entry.score}`,W/2+360,ey+8,11,isCurrent?C.gold:C.mint,'right',isCurrent);
+        txt(entry.date,W/2+72,ey+22,7,C.grey+'77','left');
+      });
+    }
+  }
+}
+
+// ── RESTART ───────────────────────────────────────────────────────────────────
+function restart(){
+  score=0;timeLeft=120;gameOver=false;gameStarted=false;combo=0;
+  scoreSaved=false; playerName=''; nameInput.value='';
+  positionNameInput(); nameInput.focus();
+  held=[];spawnTimer=3;feedback=[];waitQueue=[];
+  player.x=DINING.x+DINING.w/2;player.y=DINING.y+DINING.h/2;
+  TABLES.forEach(t=>{ t.customer=null;t.servedFlash=0; });
+  document.getElementById('score').textContent=0;
+  document.getElementById('held').textContent='—';
+}
+
+// ── LOOP ─────────────────────────────────────────────────────────────────────
+function loop(ts){
+  const dt=Math.min((ts-lastTime)/1000,0.05);
+  lastTime=ts;
+  update(dt,ts/1000);
+  render(ts/1000);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(ts=>{ lastTime=ts; requestAnimationFrame(loop); });
+// show name input immediately on load (before rAF fires)
+window.addEventListener('load', ()=>{ positionNameInput(); nameInput.focus(); });
+window.addEventListener('resize', ()=>{ if(!gameStarted) positionNameInput(); });
+</script>
+</body>
+</html>
