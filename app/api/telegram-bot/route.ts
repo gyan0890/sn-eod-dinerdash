@@ -1,10 +1,11 @@
 import { webhookCallback } from "grammy";
 import { createBot } from "@/lib/bot";
 
-const bot = createBot();
-const handler = webhookCallback(bot, "std/http");
-
-export const POST = handler;
+export async function POST(req: Request) {
+  const bot = createBot();
+  const handler = webhookCallback(bot, "std/http");
+  return handler(req);
+}
 
 // Health check
 export async function GET() {
