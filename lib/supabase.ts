@@ -40,14 +40,22 @@ export interface WalletExposure {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyClient = SupabaseClient<any>;
 
+let _client: AnyClient | null = null;
+
 function getClient(): AnyClient {
+  if (_client) return _client;
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_KEY;
   if (!url || !key) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_KEY must be set");
-  return createClient(url, key, { auth: { persistSession: false } });
+  _client = createClient(url, key, { auth: { persistSession: false } });
+  return _client;
 }
 
-export const db: AnyClient = getClient();
+export const db: AnyClient = new Proxy({} as AnyClient, {
+  get(_target, prop) {
+    return (getClient() as unknown as Record<string | symbol, unknown>)[prop];
+  },
+});
 
 // ─── Wallet helpers ───────────────────────────────────────────────────────────
 
