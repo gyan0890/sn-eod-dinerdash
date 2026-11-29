@@ -42,11 +42,11 @@ export async function GET(req: Request) {
   });
 
   // Map DB signals back to lib Signal shape
-  const corroboratorSignals: Signal[] = signals.map((s: { source: string; protocol: string; asset: string | null; layer: string; severity: string; rawPayload: string | null }) => ({
+  const corroboratorSignals: Signal[] = signals.map((s) => ({
     source: s.source as Signal["source"],
     protocol: s.protocol,
     asset: s.asset ?? undefined,
-    layer: s.layer as Signal["layer"],
+    layer: s.layer as unknown as Signal["layer"],
     severity: s.severity as Signal["severity"],
     payload: s.rawPayload ? JSON.parse(s.rawPayload) : {},
   }));
