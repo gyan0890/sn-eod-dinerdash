@@ -2,6 +2,7 @@
   "name": "bunkermode",
   "version": "0.2.0",
   "private": true,
+  "engines": { "node": "22.x" },
   "description": "User-level crisis response layer for DeFi. v2 framework: 11 principles, 3 modules.",
   "scripts": {
     "dev": "next dev --turbopack",
