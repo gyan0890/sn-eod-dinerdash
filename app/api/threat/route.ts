@@ -42,7 +42,8 @@ export async function GET(req: Request) {
   });
 
   // Map DB signals back to lib Signal shape
-  const corroboratorSignals: Signal[] = signals.map((s) => ({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const corroboratorSignals: Signal[] = signals.map((s: any) => ({
     source: s.source as Signal["source"],
     protocol: s.protocol,
     asset: s.asset ?? undefined,
