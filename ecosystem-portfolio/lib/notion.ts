@@ -101,7 +101,6 @@ export async function fetchProjects(): Promise<Project[]> {
       : [];
     if (addrs.length) proj.contractAddresses = addrs;
     if (tvl) proj.tvl = tvl;
-    if (numUsers != null) proj.numUsers = numUsers;
 
     result.push(proj);
   }

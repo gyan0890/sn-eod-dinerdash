@@ -3,35 +3,54 @@
 import { useState, useMemo } from "react";
 import { ALL_CATEGORIES, type Category, type Project } from "@/data/projects";
 import { ProjectCard } from "./ProjectCard";
+import { ProjectModal } from "./ProjectModal";
 import { CategoryFilter } from "./CategoryFilter";
 
 export function EcosystemGrid({ projects }: { projects: Project[] }) {
   const [active, setActive] = useState<Category | "All">("All");
+  const [selected, setSelected] = useState<Project | null>(null);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { All: projects.length };
     for (const cat of ALL_CATEGORIES) {
-      c[cat] = projects.filter((p) => p.category === cat).length;
+      c[cat] = projects.filter(
+        (p) => p.category === cat || p.additionalCategories?.includes(cat)
+      ).length;
     }
     return c;
   }, [projects]);
 
   const filtered = useMemo(
-    () => (active === "All" ? projects : projects.filter((p) => p.category === active)),
+    () =>
+      active === "All"
+        ? projects
+        : projects.filter(
+            (p) => p.category === active || p.additionalCategories?.includes(active)
+          ),
     [active, projects]
   );
 
   return (
-    <div className="space-y-8">
-      <CategoryFilter active={active} onChange={setActive} counts={counts} />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {filtered.map((project) => (
-          <ProjectCard key={project.name} project={project} />
-        ))}
+    <>
+      <div className="space-y-8">
+        <CategoryFilter active={active} onChange={setActive} counts={counts} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {filtered.map((project) => (
+            <ProjectCard
+              key={project.name}
+              project={project}
+              onClick={() => setSelected(project)}
+            />
+          ))}
+        </div>
+        {filtered.length === 0 && (
+          <p className="text-center text-slate-500 py-12">No projects in this category yet.</p>
+        )}
       </div>
-      {filtered.length === 0 && (
-        <p className="text-center text-slate-500 py-12">No projects in this category yet.</p>
+
+      {selected && (
+        <ProjectModal project={selected} onClose={() => setSelected(null)} />
       )}
-    </div>
+    </>
   );
 }

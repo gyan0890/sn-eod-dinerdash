@@ -1,4 +1,4 @@
-// Synced from Notion via Claude MCP connector — 2026-11-27
+// Synced from Notion via Claude MCP connector — 2026-12-01
 export type Category =
   | "DeFi"
   | "Gaming & NFTs"
@@ -7,16 +7,25 @@ export type Category =
   | "Privacy"
   | "Infrastructure"
   | "Developer Tools"
-  | "Social & Identity";
+  | "Consumer"
+  | "Coming Soon";
+
+export interface Grant {
+  type: "Seed" | "Growth" | "Propulsion";
+  status?: string;
+  amount?: number;
+}
 
 export interface Project {
   name: string;
   category: Category;
+  additionalCategories?: Category[];
+  description?: string;
   xHandle?: string;
   website?: string;
   contractAddresses?: string[];
   tvl?: string;
-  numUsers?: number;
+  grant?: Grant;
 }
 
 export const CATEGORY_COLORS: Record<Category, string> = {
@@ -27,7 +36,8 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   "Privacy": "privacy",
   "Infrastructure": "infra",
   "Developer Tools": "infra",
-  "Social & Identity": "gaming",
+  "Consumer": "gaming",
+  "Coming Soon": "infra",
 };
 
 export const CATEGORY_HEX: Record<Category, string> = {
@@ -38,7 +48,8 @@ export const CATEGORY_HEX: Record<Category, string> = {
   "Privacy": "#f97316",
   "Infrastructure": "#6b7280",
   "Developer Tools": "#6b7280",
-  "Social & Identity": "#a855f7",
+  "Consumer": "#ec4899",
+  "Coming Soon": "#64748b",
 };
 
 export const ALL_CATEGORIES: Category[] = [
@@ -49,13 +60,15 @@ export const ALL_CATEGORIES: Category[] = [
   "Privacy",
   "Infrastructure",
   "Developer Tools",
-  "Social & Identity",
+  "Consumer",
+  "Coming Soon",
 ];
 
 export const projects: Project[] = [
   {
     name: "OffMarket",
     category: "DeFi",
+    description: "OTC derivatives and options trading for large Starknet positions",
     xHandle: "OffMarketcx",
     contractAddresses: [
       "0x040337b1af3c663e86e333bab5a4b28da8d4652a15a69beee2b677776ffe812a",
@@ -63,19 +76,112 @@ export const projects: Project[] = [
       "0x03a7e7f34e530f8ec00b1ff7eaca90a136311d9da7cb17a73203f813b56c86cb",
     ],
   },
-  { name: "SuperVega", category: "DeFi", xHandle: "SuperVegaXYZ" },
-  { name: "Ekubo", category: "DeFi", xHandle: "EkuboProtocol" },
-  { name: "DeFa by InvoiceMate", category: "DeFi", xHandle: "defaprimitive" },
-  { name: "Endur", category: "DeFi", xHandle: "endurfi", website: "https://www.endur.fi" },
-  { name: "DashX", category: "DeFi" },
-  { name: "STRKFarm", category: "DeFi" },
-  { name: "Arcx", category: "DeFi" },
-  { name: "Haven", category: "DeFi" },
-  { name: "Loot Survivor", category: "Gaming & NFTs", xHandle: "LootSurvivor", website: "https://survivor.realms.world" },
-  { name: "CorsAir", category: "Gaming & NFTs", website: "https://playcorsair.xyz" },
+  {
+    name: "SuperVega",
+    category: "DeFi",
+    description: "Leveraged yield farming with automated position management",
+    xHandle: "SuperVegaXYZ",
+  },
+  {
+    name: "Ekubo",
+    category: "DeFi",
+    description: "Concentrated liquidity AMM with singleton architecture on Starknet",
+    xHandle: "EkuboProtocol",
+    grant: { type: "Growth", amount: 10000 },
+  },
+  {
+    name: "DeFa by InvoiceMate",
+    category: "DeFi",
+    description: "Invoice financing and trade credit primitives on Starknet",
+    xHandle: "defaprimitive",
+  },
+  {
+    name: "Endur",
+    category: "DeFi",
+    description: "Liquid staking protocol for STRK tokens with auto-compounding",
+    xHandle: "endurfi",
+    website: "https://www.endur.fi",
+  },
+  {
+    name: "DashX",
+    category: "DeFi",
+    description: "DeFi portfolio dashboard and analytics for Starknet",
+    website: "https://dashx.xyz",
+  },
+  {
+    name: "STRKFarm",
+    category: "DeFi",
+    description: "Automated yield farming strategies optimised for Starknet DeFi",
+  },
+  {
+    name: "Arcx",
+    category: "DeFi",
+    description: "On-chain credit scoring enabling undercollateralized lending",
+  },
+  {
+    name: "Haven",
+    category: "DeFi",
+    description: "Privacy-preserving stablecoin and payments protocol",
+    website: "https://haven.hn",
+    grant: { type: "Growth", amount: 32000 },
+  },
+  {
+    name: "Troves",
+    category: "DeFi",
+    description: "Collateralized debt position protocol for minting stablecoins",
+    website: "https://troves.fi",
+  },
+  {
+    name: "Avnu",
+    category: "DeFi",
+    description: "DEX aggregator and intent-based trading routing on Starknet",
+    xHandle: "avnu_fi",
+    website: "https://avnu.fi",
+    contractAddresses: [
+      "0x0492139c56Af6faF77119b6Bca3B6D40F559aF6B7B23778F068dd9cA08E407c5",
+      "0x04270219d365d6B017231b52e92B3fb5d7C8378b05e9Abc97724537a80E93b0f",
+    ],
+    grant: { type: "Propulsion" },
+  },
+  {
+    name: "Vesu",
+    category: "DeFi",
+    description: "Permissionless money market protocol for lending and borrowing",
+    xHandle: "vesuxyz",
+    website: "https://vesu.xyz",
+    grant: { type: "Growth", amount: 1000000 },
+  },
+  {
+    name: "YieldStark",
+    category: "DeFi",
+    description: "Automated yield optimisation across Starknet DeFi protocols",
+    website: "https://www.yieldstark.xyz",
+  },
+  {
+    name: "Escape Saylor",
+    category: "Gaming & NFTs",
+    description: "Bitcoin accumulation game with on-chain economic mechanics",
+    website: "https://escapesaylor.fun",
+  },
+  {
+    name: "Loot Survivor",
+    category: "Gaming & NFTs",
+    description: "Fully on-chain roguelike adventure game built on Realms World",
+    xHandle: "LootSurvivor",
+    website: "https://survivor.realms.world",
+  },
+  {
+    name: "CorsAir",
+    category: "Gaming & NFTs",
+    description: "Naval battle strategy game with NFT ships and on-chain combat",
+    website: "https://playcorsair.xyz",
+    grant: { type: "Propulsion" },
+  },
   {
     name: "Medieval Tech",
     category: "Gaming & NFTs",
+    description: "On-chain medieval RPG with crafting, combat, and economies",
+    grant: { type: "Propulsion" },
     contractAddresses: [
       "0x04beec9af84d93aa84a6b5c71033ade6fa0de40a2359d8599170a6d544ccbf30",
       "0x06fdc6d75d1cf67e85264a7fdc1526784239d98b6e92b448083056b1d695e6d7",
@@ -92,23 +198,48 @@ export const projects: Project[] = [
   {
     name: "Spiko",
     category: "RWA",
+    description: "Tokenized T-Bills and money market funds with ~$2.9B AUM",
     website: "https://spiko.io",
-    tvl: "~$2.9B AUM (T-Bills MMFs: USTBL, EUTBL, SPKCC)",
+    tvl: "~$2.9B AUM",
   },
-  { name: "Effisend", category: "AI", xHandle: "Effisend_" },
-  { name: "Chance.cc", category: "AI", xHandle: "Chance_", website: "https://chance.cc" },
-  { name: "Zylith", category: "Privacy", xHandle: "ZylithFi", website: "https://app.zylith.fi" },
-  { name: "Aegis (Prism & Reach)", category: "Infrastructure", xHandle: "Aegis_fyi" },
-  { name: "Troves", category: "DeFi", website: "https://troves.fi" },
   {
-    name: "Avnu",
-    category: "DeFi",
-    xHandle: "avnu_fi",
-    website: "https://avnu.fi",
-    contractAddresses: [
-      "0x0492139c56Af6faF77119b6Bca3B6D40F559aF6B7B23778F068dd9cA08E407c5",
-      "0x04270219d365d6B017231b52e92B3fb5d7C8378b05e9Abc97724537a80E93b0f",
-    ],
+    name: "Effisend",
+    category: "Consumer",
+    description: "Cross-border payment and remittance solution on Starknet",
+    xHandle: "Effisend_",
   },
-  { name: "Vesu", category: "DeFi", xHandle: "vesuxyz", website: "https://vesu.xyz" },
+  {
+    name: "Chance.cc",
+    category: "Privacy",
+    additionalCategories: ["AI"],
+    description: "AI-powered private prediction markets with zero-knowledge proofs",
+    xHandle: "Chance_",
+    website: "https://chance.cc",
+  },
+  {
+    name: "Zylith",
+    category: "Privacy",
+    description: "Privacy-preserving DeFi protocol using ZK proofs on Starknet",
+    xHandle: "ZylithFi",
+    website: "https://app.zylith.fi",
+  },
+  {
+    name: "Typhoon",
+    category: "Privacy",
+    description: "Anonymous transaction mixer and privacy layer for Starknet",
+    website: "https://www.typhoon-finance.com/app",
+  },
+  {
+    name: "Aegis (Prism & Reach)",
+    category: "Infrastructure",
+    description: "Security infrastructure with risk management and monitoring tools",
+    xHandle: "Aegis_fyi",
+  },
+  {
+    name: "Taler",
+    category: "Coming Soon",
+    description: "Algorithmic stablecoin and lending protocol launching on Starknet",
+    website: "https://app.taler.finance",
+    grant: { type: "Growth", amount: 100000 },
+  },
 ];
