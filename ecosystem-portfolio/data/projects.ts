@@ -109,11 +109,6 @@ export const projects: Project[] = [
     website: "https://dashx.xyz",
   },
   {
-    name: "STRKFarm",
-    category: "DeFi",
-    description: "Automated yield farming strategies optimised for Starknet DeFi",
-  },
-  {
     name: "Arcx",
     category: "DeFi",
     description: "On-chain credit scoring enabling undercollateralized lending",
