@@ -3,7 +3,7 @@ import { projects, ALL_CATEGORIES } from "@/data/projects";
 
 export default function Home() {
   const statsByCategory = ALL_CATEGORIES
-    .map((cat) => ({ cat, count: projects.filter((p) => p.category === cat).length }))
+    .map((cat) => ({ cat, count: projects.filter((p) => p.category === cat || p.additionalCategories?.includes(cat)).length }))
     .filter(({ count }) => count > 0);
 
   return (
