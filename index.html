@@ -647,7 +647,7 @@ function render(t){
   // carried customer — floats above player
   if(carrying){
     drawCustomer(player.x, player.y-32, carrying.type, carrying.waitPatience, carrying.maxWait, t, true);
-    txt('→ SPACE at table',player.x,player.y-56,8,C.gold);
+    txt('Walk to a table → SPACE to seat',player.x,player.y-56,8,C.gold);
   }
 
   // arrow guide → matching table when full recipe held
