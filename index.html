@@ -214,8 +214,9 @@ function stCenter(s){ return [s.x+s.w/2, s.y+s.h/2]; }
 // ── SPAWN ─────────────────────────────────────────────────────────────────────
 function spawnCustomer(){
   if(waitQueue.length>=3) return;
+  // Customers are generic — visual style cycles through protocol colors as cosmetic only
   const type=RK[Math.floor(Math.random()*RK.length)];
-  waitQueue.push({ type, waitPatience:18, maxWait:18, dinePatience:0, maxDine:20 });
+  waitQueue.push({ type, generic:true, waitPatience:18, maxWait:18, dinePatience:0, maxDine:20 });
 }
 
 // ── INTERACTIONS ──────────────────────────────────────────────────────────────
@@ -283,7 +284,8 @@ function doInteract(target){
     if(!empty.length) return;
     const table=empty[Math.floor(Math.random()*empty.length)];
     const cust=target.cust;
-    table.customer={ type:cust.type, patience:20, maxPatience:20 };
+    // Customer adopts the table's protocol — table determines the order
+    table.customer={ type:table.id, patience:20, maxPatience:20 };
     waitQueue.splice(waitQueue.indexOf(cust),1);
     feedback.push({ x:table.x+TW/2, y:table.y-10, text:'Seated!', col:C.mint, life:1.0, sz:10 });
   }
@@ -393,9 +395,9 @@ function drawCustomer(x,y,type,patience,maxP,t,isWaiting){
     rr(x+12,y-30,56,14,3,'rgba(16,16,50,0.9)',col,1);
     txt('Table for 1',x+40,y-20,7,col);
   } else {
-    // show recipe wanted
-    rr(x+12,y-30,54,14,3,'rgba(16,16,50,0.9)',col,1);
-    txt(RECIPES[type].name,x+39,y-20,8,col);
+    // show the table's order (type = table.id when seated)
+    rr(x+12,y-30,60,14,3,'rgba(16,16,50,0.9)',col,1);
+    txt('🍽 '+RECIPES[type].name,x+42,y-20,8,col);
   }
 }
 
