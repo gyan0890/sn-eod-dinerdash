@@ -120,6 +120,7 @@ const Q_SLOTS = [
 // ── GAME STATE ────────────────────────────────────────────────────────────────
 let score=0, timeLeft=120, gameOver=false, gameStarted=false, combo=0;
 let playerName='', scoreSaved=false;
+let carrying=null; // customer being escorted to a table
 
 // ── LEADERBOARD ───────────────────────────────────────────────────────────────
 function saveScore(name,pts){
@@ -224,14 +225,28 @@ function spawnCustomer(){
 function nearestInteraction(){
   let best=null, bestDist=Infinity;
 
-  // 1. Waiting customer in queue → seat
+  // 1a. Carrying a customer → near empty table to seat them
+  if(carrying){
+    TABLES.forEach(table=>{
+      if(table.customer) return;
+      const [tx,ty]=tableCenter(table);
+      const d=dist(player.x,player.y,tx,ty);
+      if(d<player.r+70&&d<bestDist){
+        bestDist=d;
+        best={ kind:'seat_at', table };
+      }
+    });
+    return best; // only seat action available while carrying
+  }
+
+  // 1b. Waiting customer in queue → pick up
   waitQueue.forEach((cust,i)=>{
     if(i>=Q_SLOTS.length) return;
     const qx=Q_SLOTS[i].x, qy=Q_SLOTS[i].y;
     const d=dist(player.x,player.y,qx,qy);
     if(d<player.r+58&&d<bestDist){
       bestDist=d;
-      best={ kind:'seat', cust, qx, qy };
+      best={ kind:'pickup_cust', cust, qx, qy };
     }
   });
 
@@ -278,15 +293,17 @@ function nearestInteraction(){
 function doInteract(target){
   if(!target) return;
 
-  if(target.kind==='seat'){
-    // find empty table
-    const empty=TABLES.filter(t=>!t.customer);
-    if(!empty.length) return;
-    const table=empty[Math.floor(Math.random()*empty.length)];
-    const cust=target.cust;
+  if(target.kind==='pickup_cust'){
+    carrying=target.cust;
+    waitQueue.splice(waitQueue.indexOf(target.cust),1);
+    feedback.push({ x:player.x, y:player.y-28, text:'Choose a table!', col:C.gold, life:1.2, sz:9 });
+  }
+
+  if(target.kind==='seat_at'){
+    const table=target.table;
     // Customer adopts the table's protocol — table determines the order
     table.customer={ type:table.id, patience:20, maxPatience:20 };
-    waitQueue.splice(waitQueue.indexOf(cust),1);
+    carrying=null;
     feedback.push({ x:table.x+TW/2, y:table.y-10, text:'Seated!', col:C.mint, life:1.0, sz:10 });
   }
 
@@ -402,7 +419,7 @@ function drawCustomer(x,y,type,patience,maxP,t,isWaiting){
 }
 
 // ── DRAWING: TABLE ───────────────────────────────────────────────────────────
-function drawTable(table,t,isServeTarget){
+function drawTable(table,t,isServeTarget,isSeatHighlight,isActiveSeatTarget){
   const {x,y,w,h,id,customer,servedFlash}=table;
   const rec=RECIPES[id];
   const urgent=customer&&customer.patience/customer.maxPatience<0.35;
@@ -412,6 +429,17 @@ function drawTable(table,t,isServeTarget){
     cx.beginPath();cx.roundRect(x-6,y-6,w+12,h+12,13);
     cx.strokeStyle=urgent?`rgba(255,50,50,${pulse*0.7})`:`rgba(255,220,80,${pulse*0.5})`;
     cx.lineWidth=2;cx.stroke();
+  }
+
+  // pulse empty tables green while carrying a customer
+  if(isSeatHighlight&&!customer){
+    const pulse=0.4+0.4*Math.sin(t*4);
+    cx.beginPath();cx.roundRect(x-6,y-6,w+12,h+12,13);
+    cx.strokeStyle=isActiveSeatTarget?`rgba(111,214,181,${0.7+pulse*0.3})`:`rgba(111,214,181,${pulse*0.5})`;
+    cx.lineWidth=isActiveSeatTarget?3:1.5;cx.stroke();
+    if(isActiveSeatTarget){
+      txt('▶ SEAT HERE ◀',x+w/2,y-10,8,C.mint);
+    }
   }
 
   if(isServeTarget){ cx.shadowColor=rec.color; cx.shadowBlur=20; }
@@ -474,11 +502,11 @@ function drawQueueArea(t,seatTarget){
   Q_SLOTS.forEach((slot,i)=>{
     const cust=waitQueue[i];
     if(cust){
-      const isSeatTarget=seatTarget&&seatTarget.cust===cust;
-      if(isSeatTarget){ cx.shadowColor=C.mint; cx.shadowBlur=14; }
+      const isPickTarget=seatTarget&&seatTarget.cust===cust;
+      if(isPickTarget){ cx.shadowColor=C.gold; cx.shadowBlur=14; }
       drawCustomer(slot.x,slot.y-10,cust.type,cust.waitPatience,cust.maxWait,t,true);
       cx.shadowBlur=0;
-      if(isSeatTarget) txt('▶ SEAT ◀',slot.x,slot.y+28,8,C.mint+'CC');
+      if(isPickTarget) txt('▶ PICK UP ◀',slot.x,slot.y+28,8,C.gold+'CC');
     } else {
       circ(slot.x,slot.y,20,'#1A1A36');
       txt('EMPTY',slot.x,slot.y+5,7,C.grey+'66');
@@ -496,8 +524,8 @@ function drawPrompt(target){
     txt(`Need: ${missing.map(m=>m.substring(0,11)).join(' · ')}`, W/2, py, 10, rec.color, 'center', true);
     return;
   }
-  const labels={ seat:'SPACE to seat customer', pickup:'SPACE to pick up', serve:'SPACE to serve! 🍽' };
-  const cols={ seat:C.mint, pickup:RECIPES[target.st?.recipe||'strkbtc']?.color||C.gold, serve:C.gold };
+  const labels={ pickup_cust:'SPACE to pick up customer', seat_at:'SPACE to seat here!', pickup:'SPACE to pick up', serve:'SPACE to serve! 🍽' };
+  const cols={ pickup_cust:C.gold, seat_at:C.mint, pickup:RECIPES[target.st?.recipe||'strkbtc']?.color||C.gold, serve:C.gold };
   txt(labels[target.kind]||'', W/2, py, 11, cols[target.kind], 'center', true);
 }
 
@@ -597,18 +625,30 @@ function render(t){
 
   // identify nearest interaction
   const target=nearestInteraction();
-  const seatTarget=target?.kind==='seat'?target:null;
+  const pickupCustTarget=target?.kind==='pickup_cust'?target:null;
+  const seatAtTarget=target?.kind==='seat_at'?target?.table:null;
   const pickupTarget=target?.kind==='pickup'?target:null;
   const serveTargetId=target?.kind==='serve'?target.table.id:null;
 
   // stations
   STATIONS.forEach(st=>drawStation(st, pickupTarget?.st===st));
 
-  // tables
-  TABLES.forEach(tbl=>drawTable(tbl,t,tbl.id===serveTargetId));
+  // tables — highlight empty ones when carrying
+  TABLES.forEach(tbl=>{
+    const isServeTarget=tbl.id===serveTargetId;
+    const isSeatTarget=carrying&&!tbl.customer;
+    const isActiveSeatTarget=seatAtTarget?.id===tbl.id;
+    drawTable(tbl,t,isServeTarget,isSeatTarget,isActiveSeatTarget);
+  });
 
   // queue area (below dining room)
-  drawQueueArea(t,seatTarget);
+  drawQueueArea(t, pickupCustTarget);
+
+  // carried customer — floats above player
+  if(carrying){
+    drawCustomer(player.x, player.y-32, carrying.type, carrying.waitPatience, carrying.maxWait, t, true);
+    txt('→ SPACE at table',player.x,player.y-56,8,C.gold);
+  }
 
   // arrow guide → matching table when full recipe held
   if(held.length===3){
@@ -743,7 +783,7 @@ function restart(){
   score=0;timeLeft=120;gameOver=false;gameStarted=false;combo=0;
   scoreSaved=false; playerName=''; nameInput.value='';
   positionNameInput(); nameInput.focus();
-  held=[];spawnTimer=3;feedback=[];waitQueue=[];
+  held=[];spawnTimer=3;feedback=[];waitQueue=[];carrying=null;
   player.x=DINING.x+DINING.w/2;player.y=DINING.y+DINING.h/2;
   TABLES.forEach(t=>{ t.customer=null;t.servedFlash=0; });
   document.getElementById('score').textContent=0;
