@@ -53,14 +53,14 @@ const C = {
 
 // ── RECIPES ──────────────────────────────────────────────────────────────────
 const RECIPES = {
-  strkbtc: { name:'strkBTC',  color:C.gold,    zone:'BTCFi',
-    ings:['May 2026','Private BTC','Self-custody'] },
-  strk20:  { name:'STRK20',   color:C.violet,  zone:'Privacy',
-    ings:['Shield ERC20','Compliant DeFi','Move privately'] },
-  btcfi:   { name:'BTCFi',    color:C.mint,    zone:'Ecosystem',
-    ings:['BTC on Starknet','Cross-chain DeFi','Lending + yield'] },
-  shinobi: { name:'Shinobi',  color:C.apricot, zone:'Protocol',
-    ings:['Privacy Layer','Apr 2026','Powers STRK20'] },
+  btcfi:    { name:'BTCFi',     color:C.gold,    zone:'BTC Layer',
+    ings:['strkBTC','BTC Yield','Self-Custody'] },
+  privacy:  { name:'Privacy',   color:C.violet,  zone:'Privacy',
+    ings:['Shinobi','STRK20','Shadow Accts'] },
+  ecosystem:{ name:'Ecosystem', color:C.mint,    zone:'Ecosystem',
+    ings:['Bridge Route','App Launch','DeFi Hook'] },
+  protocol: { name:'Protocol',  color:C.apricot, zone:'Protocol',
+    ings:['v0.14 Upgrade','SNIP Vote','Stwo Proof'] },
 };
 const RK = Object.keys(RECIPES);
 
@@ -76,10 +76,10 @@ const QUEUE  = { x:90, y:DINING.y+DINING.h+14, w:720, h:148 }; // waiting area
 // ── TABLES (4, in dining room, inset from walls) ──────────────────────────────
 const TW=148, TH=88;
 const TABLES = [
-  { id:'strkbtc', x:DINING.x+96,              y:DINING.y+30 },
-  { id:'strk20',  x:DINING.x+DINING.w-TW-96,  y:DINING.y+30 },
-  { id:'btcfi',   x:DINING.x+96,              y:DINING.y+DINING.h-TH-30 },
-  { id:'shinobi', x:DINING.x+DINING.w-TW-96,  y:DINING.y+DINING.h-TH-30 },
+  { id:'btcfi',     x:DINING.x+96,              y:DINING.y+30 },
+  { id:'privacy',   x:DINING.x+DINING.w-TW-96,  y:DINING.y+30 },
+  { id:'ecosystem', x:DINING.x+96,              y:DINING.y+DINING.h-TH-30 },
+  { id:'protocol',  x:DINING.x+DINING.w-TW-96,  y:DINING.y+DINING.h-TH-30 },
 ].map(t=>({ ...t, w:TW, h:TH, customer:null, servedFlash:0 }));
 
 // ── STATIONS — on the INNER walls of the dining room (always visible) ─────────
@@ -90,25 +90,34 @@ function makeStations(){
   const s=[];
   // LEFT wall stations — sit at x=DINING.x (inside floor)
   const yOff=[72,166,260];
-  RECIPES.strkbtc.ings.forEach((ing,i)=>s.push({
-    x:DINING.x, y:DINING.y+yOff[i], w:SW, h:SH, ing, recipe:'strkbtc'
+  RECIPES.btcfi.ings.forEach((ing,i)=>s.push({
+    x:DINING.x, y:DINING.y+yOff[i], w:SW, h:SH, ing, recipe:'btcfi'
   }));
   // RIGHT wall stations — x=DINING.x+DINING.w-SW
-  RECIPES.strk20.ings.forEach((ing,i)=>s.push({
-    x:DINING.x+DINING.w-SW, y:DINING.y+yOff[i], w:SW, h:SH, ing, recipe:'strk20'
+  RECIPES.privacy.ings.forEach((ing,i)=>s.push({
+    x:DINING.x+DINING.w-SW, y:DINING.y+yOff[i], w:SW, h:SH, ing, recipe:'privacy'
   }));
   // TOP wall stations — y=DINING.y (inside floor)
   const xOff=[100,275,450];
-  RECIPES.btcfi.ings.forEach((ing,i)=>s.push({
-    x:DINING.x+xOff[i], y:DINING.y, w:SW+10, h:SH, ing, recipe:'btcfi'
+  RECIPES.ecosystem.ings.forEach((ing,i)=>s.push({
+    x:DINING.x+xOff[i], y:DINING.y, w:SW+10, h:SH, ing, recipe:'ecosystem'
   }));
   // BOTTOM wall stations — y=DINING.y+DINING.h-SH
-  RECIPES.shinobi.ings.forEach((ing,i)=>s.push({
-    x:DINING.x+xOff[i], y:DINING.y+DINING.h-SH, w:SW+10, h:SH, ing, recipe:'shinobi'
+  RECIPES.protocol.ings.forEach((ing,i)=>s.push({
+    x:DINING.x+xOff[i], y:DINING.y+DINING.h-SH, w:SW+10, h:SH, ing, recipe:'protocol'
   }));
   return s;
 }
 const STATIONS = makeStations();
+
+// helper: which recipe id does the first held ingredient belong to?
+function heldRecipeId(){
+  if(!held.length) return null;
+  for(const [id,r] of Object.entries(RECIPES)){
+    if(r.ings.some(ing=>held.includes(ing))) return id;
+  }
+  return null;
+}
 
 // Queue entrance slots (3 seats in queue area)
 const Q_SLOTS = [
@@ -516,17 +525,32 @@ function drawQueueArea(t,seatTarget){
 
 // ── DRAWING: ACTION PROMPT ────────────────────────────────────────────────────
 function drawPrompt(target){
-  if(!target) return;
   const py=H-18;
-  if(target.kind==='hint'){
-    const rec=RECIPES[target.table.id];
-    const missing=rec.ings.filter(i=>!held.includes(i));
-    txt(`Need: ${missing.map(m=>m.substring(0,11)).join(' · ')}`, W/2, py, 10, rec.color, 'center', true);
+  if(target){
+    if(target.kind==='hint'){
+      const rec=RECIPES[target.table.id];
+      const missing=rec.ings.filter(i=>!held.includes(i));
+      txt(`Need: ${missing.map(m=>m.substring(0,11)).join(' · ')}`, W/2, py, 10, rec.color, 'center', true);
+      return;
+    }
+    const labels={ pickup_cust:'SPACE to pick up customer', seat_at:'SPACE to seat here!', pickup:'SPACE to pick up ingredient', serve:'SPACE to serve! 🍽' };
+    const cols={ pickup_cust:C.gold, seat_at:C.mint, pickup:RECIPES[target.st?.recipe||'btcfi']?.color||C.gold, serve:C.gold };
+    txt(labels[target.kind]||'', W/2, py, 11, cols[target.kind], 'center', true);
     return;
   }
-  const labels={ pickup_cust:'SPACE to pick up customer', seat_at:'SPACE to seat here!', pickup:'SPACE to pick up', serve:'SPACE to serve! 🍽' };
-  const cols={ pickup_cust:C.gold, seat_at:C.mint, pickup:RECIPES[target.st?.recipe||'strkbtc']?.color||C.gold, serve:C.gold };
-  txt(labels[target.kind]||'', W/2, py, 11, cols[target.kind], 'center', true);
+  // No specific action near — show delivery hint when holding ingredients
+  if(held.length>0&&!carrying){
+    const rid=heldRecipeId();
+    if(rid){
+      const rec=RECIPES[rid];
+      const hasCustomer=TABLES.some(t=>t.id===rid&&t.customer);
+      if(hasCustomer){
+        const hasAll=rec.ings.every(i=>held.includes(i));
+        const suffix=hasAll?' — walk close → SPACE to serve!':` (${held.length}/3 collected)`;
+        txt(`→ Deliver to ${rec.name} table${suffix}`, W/2, py, 10, rec.color, 'center', true);
+      }
+    }
+  }
 }
 
 // ── UPDATE ────────────────────────────────────────────────────────────────────
@@ -618,10 +642,10 @@ function render(t){
   }
 
   // wall station zone labels (inside floor edges)
-  txt('strkBTC →', DINING.x+SW+4, DINING.y+DINING.h/2, 7, RECIPES.strkbtc.color+'77', 'left');
-  txt('← strk20', DINING.x+DINING.w-SW-4, DINING.y+DINING.h/2, 7, RECIPES.strk20.color+'77', 'right');
-  txt('BTCFi ↓',  DINING.x+DINING.w/2, DINING.y+SH+12, 7, RECIPES.btcfi.color+'77');
-  txt('Shinobi ↑', DINING.x+DINING.w/2, DINING.y+DINING.h-SH-6, 7, RECIPES.shinobi.color+'77');
+  txt('BTCFi →', DINING.x+SW+4, DINING.y+DINING.h/2, 7, RECIPES.btcfi.color+'77', 'left');
+  txt('← Privacy', DINING.x+DINING.w-SW-4, DINING.y+DINING.h/2, 7, RECIPES.privacy.color+'77', 'right');
+  txt('Ecosystem ↓', DINING.x+DINING.w/2, DINING.y+SH+12, 7, RECIPES.ecosystem.color+'77');
+  txt('Protocol ↑', DINING.x+DINING.w/2, DINING.y+DINING.h-SH-6, 7, RECIPES.protocol.color+'77');
 
   // identify nearest interaction
   const target=nearestInteraction();
@@ -650,28 +674,36 @@ function render(t){
     txt('Walk to a table → SPACE to seat',player.x,player.y-56,8,C.gold);
   }
 
-  // arrow guide → matching table when full recipe held
-  if(held.length===3){
-    TABLES.forEach(table=>{
-      if(!table.customer) return;
-      const rec=RECIPES[table.id];
-      if(rec.ings.every(i=>held.includes(i))){
+  // arrow guide → matching table as soon as any ingredient is held
+  if(held.length>0&&!carrying){
+    const rid=heldRecipeId();
+    if(rid){
+      TABLES.forEach(table=>{
+        if(!table.customer||table.id!==rid) return;
         const [tx,ty]=tableCenter(table);
+        const rec=RECIPES[rid];
+        const pulse=0.4+0.4*Math.abs(Math.sin(t*4));
+        // soft glow on target table from afar
+        cx.save();
+        cx.beginPath();cx.roundRect(table.x-10,table.y-10,table.w+20,table.h+20,16);
+        cx.strokeStyle=rec.color+(Math.round(pulse*180).toString(16).padStart(2,'0'));
+        cx.lineWidth=2.5;cx.stroke();
+        cx.restore();
+        // arrow from player toward table
         const angle=Math.atan2(ty-player.y,tx-player.x);
         const ar=32;
         const ax=player.x+Math.cos(angle)*ar;
         const ay=player.y+Math.sin(angle)*ar;
         cx.save();
-        cx.translate(ax,ay);
-        cx.rotate(angle);
+        cx.translate(ax,ay);cx.rotate(angle);
         cx.globalAlpha=0.5+0.5*Math.abs(Math.sin(t*5));
-        cx.strokeStyle=rec.color; cx.lineWidth=3; cx.lineCap='round';
+        cx.strokeStyle=rec.color;cx.lineWidth=3;cx.lineCap='round';
         cx.beginPath();cx.moveTo(0,0);cx.lineTo(22,0);cx.stroke();
         cx.beginPath();cx.moveTo(22,0);cx.lineTo(14,-6);cx.moveTo(22,0);cx.lineTo(14,6);cx.stroke();
         cx.restore();
         cx.globalAlpha=1;
-      }
-    });
+      });
+    }
   }
 
   // player (drawn on top)
@@ -700,7 +732,7 @@ function render(t){
   });
 
   // instructions strip (top of queue area)
-  txt('① SPACE = pick up customer → walk to table → SPACE = seat     ② Collect 3 ingredients at wall stations     ③ Return to table → SPACE = serve',
+  txt('① SPACE = pick up customer → walk to table → SPACE = seat     ② Walk to wall station → SPACE = pick up ingredient (×3)     ③ Follow arrow to table → SPACE = serve',
     QUEUE.x+QUEUE.w/2, QUEUE.y-6, 8, C.grey+'99');
 
   // start screen
@@ -716,7 +748,7 @@ function render(t){
     // step rows
     const steps=[
       { n:'1', col:C.mint,   icon:'👥', label:'SPACE near a customer → carry them to a table', sub:'Walk to your chosen table → SPACE to seat them there' },
-      { n:'2', col:C.violet, icon:'🧪', label:'The table shows the dish — collect 3 ingredients', sub:'Each wall station holds one protocol\'s ingredients' },
+      { n:'2', col:C.violet, icon:'🧪', label:'Walk to a wall station → SPACE to pick up ingredient', sub:'Collect all 3 for the table\'s zone — an arrow shows where to deliver' },
       { n:'3', col:C.gold,   icon:'🍽', label:'Return to the table → SPACE to serve',   sub:'Faster service = bigger tips! DEL drops held items' },
     ];
     steps.forEach((s,i)=>{
