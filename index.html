@@ -700,7 +700,7 @@ function render(t){
   });
 
   // instructions strip (top of queue area)
-  txt('① Walk down to queue → SPACE seat customer     ② Collect 3 ingredients → SPACE at station     ③ Return to table → SPACE serve',
+  txt('① SPACE = pick up customer → walk to table → SPACE = seat     ② Collect 3 ingredients at wall stations     ③ Return to table → SPACE = serve',
     QUEUE.x+QUEUE.w/2, QUEUE.y-6, 8, C.grey+'99');
 
   // start screen
@@ -715,8 +715,8 @@ function render(t){
 
     // step rows
     const steps=[
-      { n:'1', col:C.mint,   icon:'👥', label:'Walk to queue → SPACE to seat a diner',  sub:'Arrow keys to move · any empty table gets filled' },
-      { n:'2', col:C.violet, icon:'🧪', label:'Check the table — it shows the dish they want', sub:'Grab those 3 ingredients from the matching wall station' },
+      { n:'1', col:C.mint,   icon:'👥', label:'SPACE near a customer → carry them to a table', sub:'Walk to your chosen table → SPACE to seat them there' },
+      { n:'2', col:C.violet, icon:'🧪', label:'The table shows the dish — collect 3 ingredients', sub:'Each wall station holds one protocol\'s ingredients' },
       { n:'3', col:C.gold,   icon:'🍽', label:'Return to the table → SPACE to serve',   sub:'Faster service = bigger tips! DEL drops held items' },
     ];
     steps.forEach((s,i)=>{
