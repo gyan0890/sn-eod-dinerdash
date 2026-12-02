@@ -94,6 +94,11 @@ export const projects: Project[] = [
     category: "DeFi",
     description: "Invoice financing and trade credit primitives on Starknet",
     xHandle: "defaprimitive",
+    contractAddresses: [
+      "0x03172626fd8614cfec744cd79ad50823d7e98cfa8b2064bce6f8f10924f0a250",
+      "0x07ed00c528379652e6790d1b9fa2b65ee1e0004dfdfd9d6b90fb2937f9e5fc9b",
+      "0x073a3abe3cd12c686da9edce750983f6fc80cc098d90f84ac1e3f86748250203",
+    ],
   },
   {
     name: "Endur",
