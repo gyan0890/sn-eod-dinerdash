@@ -34,7 +34,7 @@
     <span>TIME <span id="timer">120</span>s</span>
     <span>COMBO ×<span id="combo">0</span></span>
     <span>HELD: <span id="held">—</span></span>
-    <span id="delHint" style="color:#EC796B;display:none">DEL = drop all</span>
+    <span id="delHint" style="color:#EC796B;display:none">ESC/DEL = drop all</span>
     <span id="spaceHint" style="color:#6FD6B5">SPACE = interact</span>
   </div>
   <canvas id="c" width="900" height="560"></canvas>
@@ -197,7 +197,7 @@ document.addEventListener('keydown', e=>{
   if(!gameStarted&&(e.key===' '||e.key==='Enter')&&document.activeElement!==nameInput){
     tryStart(); e.preventDefault();
   }
-  if(gameStarted&&(e.key==='Backspace'||e.key==='Delete')){ held=[]; updateHeldHUD(); }
+  if(gameStarted&&(e.key==='Backspace'||e.key==='Delete'||e.key==='Escape')){ held=[]; updateHeldHUD(); }
 });
 cv.addEventListener('click', e=>{
   if(!gameStarted){
@@ -555,7 +555,7 @@ function drawPrompt(target){
       const missing=rec.ings.filter(i=>!held.includes(i));
       const heldRid=heldRecipeId();
       if(held.length>0 && heldRid && heldRid!==target.table.id){
-        txt(`Wrong table! DEL to drop & try again`, W/2, py-14, 10, C.apricot, 'center', true);
+        txt(`Wrong table! ESC / DEL to drop & try again`, W/2, py-14, 10, C.apricot, 'center', true);
         txt(`This table needs: ${missing.map(m=>m.substring(0,10)).join(' · ')}`, W/2, py, 9, rec.color, 'center', true);
       } else {
         txt(`Need: ${missing.map(m=>m.substring(0,11)).join(' · ')}`, W/2, py, 10, rec.color, 'center', true);
@@ -579,7 +579,7 @@ function drawPrompt(target){
         txt(`→ Deliver to ${rec.name} table${suffix}`, W/2, py-14, 10, rec.color, 'center', true);
       }
     }
-    txt('DEL = drop all held items', W/2, py, 9, C.grey+'BB', 'center', true);
+    txt('ESC / DEL = drop all held items', W/2, py, 9, C.grey+'BB', 'center', true);
   }
 }
 
