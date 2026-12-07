@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { type Project, CATEGORY_HEX } from "@/data/projects";
+import { OnchainChart } from "@/components/OnchainChart";
 
 const grantBg: Record<string, string> = {
   "Seed": "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
@@ -133,18 +134,15 @@ export function ProjectModal({ project, onClose }: { project: Project; onClose: 
             )}
           </Section>
 
-          {/* On-chain Activity placeholder */}
-          <Section title="On-chain Activity">
-            <div className="rounded-xl border border-starknet-border bg-black/20 p-6 flex flex-col items-center justify-center gap-2 text-center">
-              <ActivityIcon />
-              <p className="text-xs text-slate-500">
-                On-chain activity chart coming soon.
-              </p>
-              <p className="text-xs text-slate-700">
-                Will pull historical interaction data from DeFi Llama / Dune.
-              </p>
-            </div>
-          </Section>
+          {/* On-chain Activity */}
+          {project.contractAddresses && project.contractAddresses.length > 0 && (
+            <Section title="On-chain Activity">
+              <OnchainChart
+                address={project.contractAddresses[0]}
+                accentColor={accentColor}
+              />
+            </Section>
+          )}
 
           {/* Notes placeholder */}
           <Section title="Latest Notes">
@@ -212,10 +210,3 @@ function ExternalIcon() {
   );
 }
 
-function ActivityIcon() {
-  return (
-    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-slate-700">
-      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-    </svg>
-  );
-}
