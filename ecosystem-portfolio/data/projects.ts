@@ -291,4 +291,16 @@ export const projects: Project[] = [
     website: "https://app.taler.finance",
     grant: { type: "Growth", amount: 100000 },
   },
+  {
+    name: "Mensis",
+    category: "Consumer",
+    description: "On-chain mentorship and learning platform built on Starknet",
+    website: "https://mensismentor.com",
+  },
+  {
+    name: "Medialane",
+    category: "Infrastructure",
+    description: "Decentralized media infrastructure and content protocol on Starknet",
+    website: "https://github.com/medialane-io",
+  },
 ];
