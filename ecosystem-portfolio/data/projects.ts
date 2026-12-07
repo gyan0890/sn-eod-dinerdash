@@ -299,8 +299,8 @@ export const projects: Project[] = [
   },
   {
     name: "Medialane",
-    category: "Infrastructure",
-    description: "Decentralized media infrastructure and content protocol on Starknet",
+    category: "Consumer",
+    description: "On-chain art and IP platform for media content on Starknet",
     website: "https://github.com/medialane-io",
   },
 ];
