@@ -53,14 +53,16 @@ const C = {
 
 // ── RECIPES ──────────────────────────────────────────────────────────────────
 const RECIPES = {
-  btcfi:    { name:'BTCFi',     color:C.gold,    zone:'BTC Layer',
+  btcfi:    { name:'BTCFi',      color:C.gold,    zone:'BTC Layer',
     ings:['strkBTC','BTC Yield','Self-Custody'] },
-  privacy:  { name:'Privacy',   color:C.violet,  zone:'Privacy',
+  privacy:  { name:'Privacy',    color:C.violet,  zone:'Privacy',
     ings:['Shinobi','STRK20','Shadow Accts'] },
-  ecosystem:{ name:'Ecosystem', color:C.mint,    zone:'Ecosystem',
+  ecosystem:{ name:'Ecosystem',  color:C.mint,    zone:'Ecosystem',
     ings:['Bridge Route','App Launch','DeFi Hook'] },
-  protocol: { name:'Protocol',  color:C.apricot, zone:'Protocol',
+  protocol: { name:'Protocol',   color:C.apricot, zone:'Protocol',
     ings:['v0.14 Upgrade','SNIP Vote','Stwo Proof'] },
+  l1:       { name:'Starknet L1',color:C.teal,    zone:'Post-Quantum',
+    ings:['Simplicity','Deliberation','Agility'] },
 };
 const RK = Object.keys(RECIPES);
 
@@ -73,13 +75,14 @@ const W = 900, H = 560;
 const DINING = { x:90, y:48, w:720, h:330 }; // main dining room
 const QUEUE  = { x:90, y:DINING.y+DINING.h+14, w:720, h:148 }; // waiting area
 
-// ── TABLES (4, in dining room, inset from walls) ──────────────────────────────
-const TW=148, TH=88;
+// ── TABLES (5: 3 top row, 2 bottom row) ──────────────────────────────────────
+const TW=130, TH=84;
 const TABLES = [
-  { id:'btcfi',     x:DINING.x+96,              y:DINING.y+30 },
-  { id:'privacy',   x:DINING.x+DINING.w-TW-96,  y:DINING.y+30 },
-  { id:'ecosystem', x:DINING.x+96,              y:DINING.y+DINING.h-TH-30 },
-  { id:'protocol',  x:DINING.x+DINING.w-TW-96,  y:DINING.y+DINING.h-TH-30 },
+  { id:'btcfi',     x:DINING.x+58,                   y:DINING.y+28 },  // top-left
+  { id:'l1',        x:DINING.x+DINING.w/2-TW/2,      y:DINING.y+28 },  // top-center
+  { id:'privacy',   x:DINING.x+DINING.w-TW-58,       y:DINING.y+28 },  // top-right
+  { id:'ecosystem', x:DINING.x+96,                   y:DINING.y+DINING.h-TH-28 }, // bottom-left
+  { id:'protocol',  x:DINING.x+DINING.w-TW-96,       y:DINING.y+DINING.h-TH-28 }, // bottom-right
 ].map(t=>({ ...t, w:TW, h:TH, customer:null, servedFlash:0 }));
 
 // ── STATIONS — on the INNER walls of the dining room (always visible) ─────────
@@ -88,12 +91,17 @@ const TABLES = [
 const SW=74, SH=28;
 function makeStations(){
   const s=[];
-  // LEFT wall stations — sit at x=DINING.x (inside floor)
-  const yOff=[72,166,260];
+  // LEFT wall — top cluster: BTCFi, bottom cluster: L1
+  const yBTCFi=[28,66,104];
   RECIPES.btcfi.ings.forEach((ing,i)=>s.push({
-    x:DINING.x, y:DINING.y+yOff[i], w:SW, h:SH, ing, recipe:'btcfi'
+    x:DINING.x, y:DINING.y+yBTCFi[i], w:SW, h:SH, ing, recipe:'btcfi'
+  }));
+  const yL1=[192,230,268];
+  RECIPES.l1.ings.forEach((ing,i)=>s.push({
+    x:DINING.x, y:DINING.y+yL1[i], w:SW, h:SH, ing, recipe:'l1'
   }));
   // RIGHT wall stations — x=DINING.x+DINING.w-SW
+  const yOff=[72,166,260];
   RECIPES.privacy.ings.forEach((ing,i)=>s.push({
     x:DINING.x+DINING.w-SW, y:DINING.y+yOff[i], w:SW, h:SH, ing, recipe:'privacy'
   }));
@@ -384,8 +392,8 @@ function drawPlayer(x,y,t){
 }
 
 // ── DRAWING: CUSTOMER (dining or waiting) ────────────────────────────────────
-const HAIR_COL = { strkbtc:'#8B6914', strk20:'#3A1468', btcfi:'#0A3A1A', shinobi:'#1A1A26' };
-const BODY_COL = { strkbtc:'#7A5810', strk20:'#4A2A88', btcfi:'#1A5A30', shinobi:'#4A2020' };
+const HAIR_COL = { btcfi:'#8B6914', privacy:'#3A1468', ecosystem:'#0A3A1A', protocol:'#1A1A26', l1:'#0A3A4A' };
+const BODY_COL = { btcfi:'#7A5810', privacy:'#4A2A88', ecosystem:'#1A5A30', protocol:'#4A2020', l1:'#0A4A5A' };
 
 function drawCustomer(x,y,type,patience,maxP,t,isWaiting){
   const col=RECIPES[type].color;
@@ -642,7 +650,8 @@ function render(t){
   }
 
   // wall station zone labels (inside floor edges)
-  txt('BTCFi →', DINING.x+SW+4, DINING.y+DINING.h/2, 7, RECIPES.btcfi.color+'77', 'left');
+  txt('BTCFi →', DINING.x+SW+4, DINING.y+80, 7, RECIPES.btcfi.color+'88', 'left');
+  txt('L1 →',    DINING.x+SW+4, DINING.y+230, 7, RECIPES.l1.color+'88', 'left');
   txt('← Privacy', DINING.x+DINING.w-SW-4, DINING.y+DINING.h/2, 7, RECIPES.privacy.color+'77', 'right');
   txt('Ecosystem ↓', DINING.x+DINING.w/2, DINING.y+SH+12, 7, RECIPES.ecosystem.color+'77');
   txt('Protocol ↑', DINING.x+DINING.w/2, DINING.y+DINING.h-SH-6, 7, RECIPES.protocol.color+'77');
