@@ -217,6 +217,10 @@ export const projects: Project[] = [
     description: "Naval battle strategy game with NFT ships and on-chain combat",
     website: "https://playcorsair.xyz",
     grant: { type: "Propulsion" },
+    contractAddresses: [
+      "0x01396d5df31922799610a9710bc69c5cb59c3427b400403d43c198de5d0003e3", // Score / on-chain runs
+      "0x06c8b06fb6a94f3ae9b26c87b1baacc4a7a1f2e0184870c957728b5d17bd0202", // NFT collection
+    ],
   },
   {
     name: "Medieval Tech",
