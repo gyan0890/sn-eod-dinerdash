@@ -34,7 +34,8 @@
     <span>TIME <span id="timer">120</span>s</span>
     <span>COMBO ×<span id="combo">0</span></span>
     <span>HELD: <span id="held">—</span></span>
-    <span style="color:#6FD6B5">SPACE = interact</span>
+    <span id="delHint" style="color:#EC796B;display:none">DEL = drop all</span>
+    <span id="spaceHint" style="color:#6FD6B5">SPACE = interact</span>
   </div>
   <canvas id="c" width="900" height="560"></canvas>
   <div id="nameWrap">
@@ -196,7 +197,7 @@ document.addEventListener('keydown', e=>{
   if(!gameStarted&&(e.key===' '||e.key==='Enter')&&document.activeElement!==nameInput){
     tryStart(); e.preventDefault();
   }
-  if(gameStarted&&(e.key==='Backspace'||e.key==='Delete')){ held=[]; }
+  if(gameStarted&&(e.key==='Backspace'||e.key==='Delete')){ held=[]; updateHeldHUD(); }
 });
 cv.addEventListener('click', e=>{
   if(!gameStarted){
@@ -208,6 +209,18 @@ cv.addEventListener('click', e=>{
 });
 nameInput.addEventListener('keydown', e=>{ if(e.key==='Enter') tryStart(); });
 document.addEventListener('keyup', e=>{ keys[e.key]=false; });
+
+function updateHeldHUD(){
+  const hEl=document.getElementById('held');
+  const delEl=document.getElementById('delHint');
+  if(held.length){
+    hEl.textContent=held.map(h=>h.substring(0,7)).join(', ');
+    if(delEl) delEl.style.display='';
+  } else {
+    hEl.textContent='—';
+    if(delEl) delEl.style.display='none';
+  }
+}
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
 function rr(x,y,w,h,r,fill,stroke,lw){
@@ -267,9 +280,11 @@ function nearestInteraction(){
     }
   });
 
-  // 2. Ingredient station → pick up
+  // 2. Ingredient station → pick up (locked to same recipe once started)
   if(held.length<3){
+    const rid=heldRecipeId();
     STATIONS.forEach(st=>{
+      if(rid && st.recipe !== rid) return; // prevent cross-recipe mixing
       const [sx,sy]=stCenter(st);
       const d=dist(player.x,player.y,sx,sy);
       if(d<player.r+54&&d<bestDist&&!held.includes(st.ing)){
@@ -328,7 +343,7 @@ function doInteract(target){
     held.push(target.st.ing);
     const col=RECIPES[target.st.recipe].color;
     feedback.push({ x:player.x, y:player.y-28, text:'+'+target.st.ing.substring(0,10), col, life:0.9, sz:9 });
-    document.getElementById('held').textContent=held.map(h=>h.substring(0,7)).join(', ');
+    updateHeldHUD();
   }
 
   if(target.kind==='serve'){
@@ -344,7 +359,7 @@ function doInteract(target){
     table.servedFlash=1.5;
     document.getElementById('score').textContent=score;
     document.getElementById('combo').textContent=combo;
-    document.getElementById('held').textContent=held.length?held.map(h=>h.substring(0,7)).join(', '):'—';
+    updateHeldHUD();
   }
 }
 
@@ -538,7 +553,13 @@ function drawPrompt(target){
     if(target.kind==='hint'){
       const rec=RECIPES[target.table.id];
       const missing=rec.ings.filter(i=>!held.includes(i));
-      txt(`Need: ${missing.map(m=>m.substring(0,11)).join(' · ')}`, W/2, py, 10, rec.color, 'center', true);
+      const heldRid=heldRecipeId();
+      if(held.length>0 && heldRid && heldRid!==target.table.id){
+        txt(`Wrong table! DEL to drop & try again`, W/2, py-14, 10, C.apricot, 'center', true);
+        txt(`This table needs: ${missing.map(m=>m.substring(0,10)).join(' · ')}`, W/2, py, 9, rec.color, 'center', true);
+      } else {
+        txt(`Need: ${missing.map(m=>m.substring(0,11)).join(' · ')}`, W/2, py, 10, rec.color, 'center', true);
+      }
       return;
     }
     const labels={ pickup_cust:'SPACE to pick up customer', seat_at:'SPACE to seat here!', pickup:'SPACE to pick up ingredient', serve:'SPACE to serve! 🍽' };
@@ -546,7 +567,7 @@ function drawPrompt(target){
     txt(labels[target.kind]||'', W/2, py, 11, cols[target.kind], 'center', true);
     return;
   }
-  // No specific action near — show delivery hint when holding ingredients
+  // No specific action near — show delivery hint + DEL reminder when holding ingredients
   if(held.length>0&&!carrying){
     const rid=heldRecipeId();
     if(rid){
@@ -555,9 +576,10 @@ function drawPrompt(target){
       if(hasCustomer){
         const hasAll=rec.ings.every(i=>held.includes(i));
         const suffix=hasAll?' — walk close → SPACE to serve!':` (${held.length}/3 collected)`;
-        txt(`→ Deliver to ${rec.name} table${suffix}`, W/2, py, 10, rec.color, 'center', true);
+        txt(`→ Deliver to ${rec.name} table${suffix}`, W/2, py-14, 10, rec.color, 'center', true);
       }
     }
+    txt('DEL = drop all held items', W/2, py, 9, C.grey+'BB', 'center', true);
   }
 }
 
@@ -741,7 +763,7 @@ function render(t){
   });
 
   // instructions strip (top of queue area)
-  txt('① SPACE = pick up customer → walk to table → SPACE = seat     ② Walk to wall station → SPACE = pick up ingredient (×3)     ③ Follow arrow to table → SPACE = serve',
+  txt('① SPACE = pick up customer → walk to table → SPACE = seat     ② Walk to same wall zone → SPACE = pick up ×3     ③ Follow arrow → SPACE = serve     ④ DEL = drop all held',
     QUEUE.x+QUEUE.w/2, QUEUE.y-6, 8, C.grey+'99');
 
   // start screen
@@ -757,8 +779,8 @@ function render(t){
     // step rows
     const steps=[
       { n:'1', col:C.mint,   icon:'👥', label:'SPACE near a customer → carry them to a table', sub:'Walk to your chosen table → SPACE to seat them there' },
-      { n:'2', col:C.violet, icon:'🧪', label:'Walk to a wall station → SPACE to pick up ingredient', sub:'Collect all 3 for the table\'s zone — an arrow shows where to deliver' },
-      { n:'3', col:C.gold,   icon:'🍽', label:'Return to the table → SPACE to serve',   sub:'Faster service = bigger tips! DEL drops held items' },
+      { n:'2', col:C.violet, icon:'🧪', label:'Walk to a wall station → SPACE to pick up ingredient', sub:'Pick up all 3 from the SAME wall zone — arrow shows delivery table' },
+      { n:'3', col:C.gold,   icon:'🍽', label:'Return to table → SPACE to serve (bigger tip = faster!)', sub:'Wrong zone? Press DEL to drop all held items and restart' },
     ];
     steps.forEach((s,i)=>{
       const ry=my-96+i*80;
@@ -828,7 +850,7 @@ function restart(){
   player.x=DINING.x+DINING.w/2;player.y=DINING.y+DINING.h/2;
   TABLES.forEach(t=>{ t.customer=null;t.servedFlash=0; });
   document.getElementById('score').textContent=0;
-  document.getElementById('held').textContent='—';
+  updateHeldHUD();
 }
 
 // ── LOOP ─────────────────────────────────────────────────────────────────────
