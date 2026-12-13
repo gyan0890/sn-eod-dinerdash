@@ -846,22 +846,22 @@ function render(t){
     cx.save();cx.shadowColor=C.gold;cx.shadowBlur=24;
     txt('STARKNET DINER 2026',mx,my-168,20,C.gold,'center',true);
     cx.shadowBlur=0;cx.restore();
-    txt('Feed the ecosystem. Earn tips. Build the future.',mx,my-144,9,C.grey);
+    txt('Feed the ecosystem. Earn tips. Build the future.',mx,my-144,9,'#9898CC');
 
     // step rows
     const steps=[
-      { n:'1', col:C.mint,   icon:'👥', label:'SPACE near a customer → carry them to a table', sub:'Walk to your chosen table → SPACE to seat them there' },
-      { n:'2', col:C.violet, icon:'🧪', label:'Walk to a wall station → SPACE to pick up ingredient', sub:'Pick up all 3 from the SAME wall zone — arrow shows delivery table' },
-      { n:'3', col:C.gold,   icon:'🍽', label:'Return to table → SPACE to serve (bigger tip = faster!)', sub:'Wrong zone? Press DEL to drop all held items and restart' },
+      { n:'1', col:C.mint,   icon:'👥', label:'SPACE near a customer → carry them to a table', sub:'Walk to your chosen table, then SPACE to seat them there' },
+      { n:'2', col:C.violet, icon:'🧪', label:'Walk to a wall station → SPACE to pick up ingredient', sub:'Pick up all 3 from the SAME zone — arrow shows delivery table' },
+      { n:'3', col:C.gold,   icon:'🍽', label:'Return to table → SPACE to serve  (faster = bigger tip!)', sub:'Wrong zone? Press DEL or ESC to drop held items and restart' },
     ];
     steps.forEach((s,i)=>{
-      const ry=my-96+i*80;
-      rr(mx-220,ry,440,70,10,'rgba(255,255,255,0.04)',s.col,1);
-      circ(mx-192,ry+35,16,s.col+'33');
-      txt(s.n,mx-192,ry+41,13,s.col,'center',true);
-      txt(s.icon,mx-155,ry+40,18,C.white,'left');
-      txt(s.label,mx-128,ry+26,11,s.col,'left',true);
-      txt(s.sub,mx-128,ry+44,8,C.grey,'left');
+      const ry=my-100+i*84;
+      rr(mx-222,ry,444,76,10,'rgba(255,255,255,0.055)',s.col,1.2);
+      circ(mx-193,ry+38,17,s.col+'44');
+      txt(s.n,mx-193,ry+44,13,s.col,'center',true);
+      txt(s.icon,mx-156,ry+41,18,C.white,'left');
+      txt(s.label,mx-128,ry+28,10,s.col,'left',true);
+      txt(s.sub,mx-128,ry+50,9,'#9898CC','left');
     });
 
     // name field placeholder (DOM input floats here)
