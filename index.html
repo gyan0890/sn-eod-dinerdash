@@ -538,20 +538,37 @@ function drawTable(table,t,isServeTarget,isSeatHighlight,isActiveSeatTarget){
   cx.beginPath();cx.arc(tcx,tcy,tr-6,0,Math.PI*2);
   cx.strokeStyle=rec.color+'44';cx.lineWidth=1;cx.stroke();
 
-  txt(rec.name,tcx,tcy-6,10,rec.color,'center',true);
-  txt(rec.zone,tcx,tcy+8,7,'#AAAADD','center');
+  // recipe name in table center (above customer head, always visible)
+  txt(rec.name,tcx,tcy+5,10,rec.color,'center',true);
 
-  // ingredient pills along bottom arc of table
-  const iw=Math.min((w-12)/3,38);
-  rec.ings.forEach((ing,i)=>{
-    const ix=x+6+i*(iw+2), iy=y+h-26;
-    const have=held.includes(ing);
-    rr(ix,iy,iw,18,4,
-      have?'rgba(255,220,80,0.22)':'rgba(255,255,255,0.07)',
-      have?C.gold:'#3A3A6A',1
-    );
-    txt(ing.substring(0,7),ix+iw/2,iy+13,6.5,have?C.gold:'#9898CC');
-    if(have) txt('✓',ix+iw-4,iy+9,7,C.gold);
+  // ── 3 dishes in top arc of table ─────────────────────────────────────────
+  // angles 210°/270°/330° → upper-left/top/upper-right in canvas (y↓ so sin is -ve)
+  const plateDist=tr*0.55, plateR=15;
+  [210,270,330].forEach((deg,i)=>{
+    const rad=deg*Math.PI/180;
+    const dx=tcx+Math.cos(rad)*plateDist;
+    const dy=tcy+Math.sin(rad)*plateDist;
+    const have=held.includes(rec.ings[i]);
+    // plate shadow
+    cx.beginPath();cx.ellipse(dx+1,dy+2,plateR,3,0,0,Math.PI*2);
+    cx.fillStyle='rgba(0,0,0,0.3)';cx.fill();
+    // plate surface
+    cx.beginPath();cx.arc(dx,dy,plateR,0,Math.PI*2);
+    cx.fillStyle=have?'rgba(255,215,60,0.18)':'rgba(10,10,36,0.95)';cx.fill();
+    if(have){cx.save();cx.shadowColor=C.gold;cx.shadowBlur=10;}
+    cx.strokeStyle=have?C.gold:rec.color+'BB';cx.lineWidth=have?2:1.3;cx.stroke();
+    if(have) cx.restore();
+    // inner ring (plate detail)
+    cx.beginPath();cx.arc(dx,dy,plateR-5,0,Math.PI*2);
+    cx.strokeStyle=have?C.gold+'55':'#252560';cx.lineWidth=0.9;cx.stroke();
+    // ingredient name on plate
+    txt(rec.ings[i].substring(0,8),dx,dy+4,5.5,have?C.gold:'#BBBBD8','center');
+    // checkmark badge when held
+    if(have){
+      cx.beginPath();cx.arc(dx+plateR-2,dy-plateR+2,5,0,Math.PI*2);
+      cx.fillStyle=C.gold;cx.fill();
+      txt('✓',dx+plateR-2,dy-plateR+6,6,'#1A1A1A','center',true);
+    }
   });
 
   if(servedFlash>0){
