@@ -229,11 +229,18 @@ document.addEventListener('keydown', e=>{
   if(gameStarted&&(e.key==='Backspace'||e.key==='Delete'||e.key==='Escape')){ held=[]; updateHeldHUD(); }
 });
 cv.addEventListener('click', e=>{
+  const rect=cv.getBoundingClientRect();
+  const gx=(e.clientX-rect.left)/(rect.width/W);
+  const gy=(e.clientY-rect.top)/(rect.height/H);
   if(!gameStarted){
-    // check if click is near START button (bottom of card)
-    const rect=cv.getBoundingClientRect();
-    const gy=(e.clientY-rect.top)/(rect.height/H);
     if(gy>H/2+150) tryStart();
+  }
+  if(gameOver){
+    // Share on X button: rr(W/2-305, H/2+112, 210, 30, ...)
+    if(gx>=W/2-305&&gx<=W/2-95&&gy>=H/2+112&&gy<=H/2+142){
+      const txt2=`I earned $${score} tips as ${playerName||'Anonymous'} at #StarknetDiner2026! 🍽⚡ Can you beat my score?`;
+      window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(txt2),'_blank');
+    }
   }
 });
 nameInput.addEventListener('keydown', e=>{ if(e.key==='Enter') tryStart(); });
@@ -274,10 +281,14 @@ function stCenter(s){ return [s.x+s.w/2, s.y+s.h/2]; }
 // ── SPAWN ─────────────────────────────────────────────────────────────────────
 function spawnCustomer(){
   if(waitQueue.length>=3) return;
-  // Customers are generic — visual style cycles through protocol colors as cosmetic only
   const type=RK[Math.floor(Math.random()*RK.length)];
-  const sprite=CUST_SPRITE_NAMES[Math.floor(Math.random()*CUST_SPRITE_NAMES.length)];
-  waitQueue.push({ type, sprite, generic:true, waitPatience:18, maxWait:18, dinePatience:0, maxDine:20 });
+  // 55% single, 30% pair, 15% trio
+  const r=Math.random();
+  const groupSize=r<0.55?1:r<0.85?2:3;
+  const sprites=Array.from({length:groupSize},()=>
+    CUST_SPRITE_NAMES[Math.floor(Math.random()*CUST_SPRITE_NAMES.length)]
+  );
+  waitQueue.push({ type, sprite:sprites[0], sprites, groupSize, generic:true, waitPatience:18, maxWait:18, dinePatience:0, maxDine:20 });
 }
 
 // ── INTERACTIONS ──────────────────────────────────────────────────────────────
@@ -364,7 +375,7 @@ function doInteract(target){
   if(target.kind==='seat_at'){
     const table=target.table;
     // Customer adopts the table's protocol — table determines the order
-    table.customer={ type:table.id, sprite:carrying.sprite, patience:20, maxPatience:20 };
+    table.customer={ type:table.id, sprite:carrying.sprite, sprites:carrying.sprites||[carrying.sprite], groupSize:carrying.groupSize||1, patience:20, maxPatience:20 };
     carrying=null;
     feedback.push({ x:table.x+TW/2, y:table.y-10, text:'Seated!', col:C.mint, life:1.0, sz:10 });
   }
@@ -380,7 +391,8 @@ function doInteract(target){
     const table=target.table;
     const rec=RECIPES[table.id];
     const pRatio=table.customer.patience/table.customer.maxPatience;
-    const tip=Math.round(10+25*pRatio)+(combo>=3?8:0);
+    const grp=table.customer.groupSize||1;
+    const tip=Math.round((10+25*pRatio)*grp)+(combo>=3?8:0);
     score+=tip; combo++;
     const msg=combo>=3?`$${tip} ×${combo} COMBO!`:`$${tip} tips!`;
     feedback.push({ x:table.x+TW/2, y:table.y-20, text:msg, col:combo>=3?C.gold:C.mint, life:1.8, sz:combo>=3?16:13 });
@@ -459,7 +471,7 @@ function drawPlayer(x,y,t){
 const HAIR_COL = { btcfi:'#8B6914', privacy:'#3A1468', ecosystem:'#0A3A1A', protocol:'#1A1A26', l1:'#0A3A4A' };
 const BODY_COL = { btcfi:'#7A5810', privacy:'#4A2A88', ecosystem:'#1A5A30', protocol:'#4A2020', l1:'#0A4A5A' };
 
-function drawCustomer(x,y,type,patience,maxP,t,isWaiting,spriteKey){
+function drawCustomer(x,y,type,patience,maxP,t,isWaiting,spriteKey,groupSize=1){
   const col=RECIPES[type].color;
   const urgent=patience/maxP<0.35;
   const shakeX=urgent?Math.sin(t*9)*1.5:0;
@@ -499,7 +511,7 @@ function drawCustomer(x,y,type,patience,maxP,t,isWaiting,spriteKey){
     const pct=patience/maxP;
     rr(x-bw/2,y+(hasSprite?16:16),bw*pct,bh,2,pct>0.5?C.mint:pct>0.25?C.gold:'#FF4455');
     rr(x+14,bubY,60,14,3,'rgba(10,10,30,0.92)',col,1);
-    txt('Table for 1',x+44,bubY+10,7,col);
+    txt('Table for '+groupSize,x+44,bubY+10,7,col);
   } else {
     rr(x+14,bubY,64,14,3,'rgba(10,10,30,0.92)',col,1);
     txt('🍽 '+RECIPES[type].name,x+46,bubY+10,8,col);
@@ -556,7 +568,40 @@ function drawTable(table,t,isServeTarget,isSeatHighlight,isActiveSeatTarget){
   }
 
   if(customer){
-    drawCustomer(x+w/2,y+h+28,customer.type,customer.patience,customer.maxPatience,t,false,customer.sprite);
+    // draw group seated inside circle — top-60% crop of idle frame = head+torso, legs hidden by table
+    const spArr=customer.sprites||[customer.sprite];
+    const n=spArr.length;
+    const sz=n===1?48:n===2?42:34;         // sprite display size
+    const srcH=Math.round(256*0.62);        // top 62% of source = head+torso
+    const dstH=Math.round(sz*0.62);
+    const seats=n===1?[[tcx,tcy+6]]:
+                n===2?[[tcx-16,tcy+8],[tcx+16,tcy+8]]:
+                      [[tcx-20,tcy+10],[tcx+20,tcy+10],[tcx,tcy-6]];
+    // clip to table circle so lower body stays hidden
+    cx.save();
+    cx.beginPath();cx.arc(tcx,tcy,tr-1,0,Math.PI*2);cx.clip();
+    seats.forEach(([dx,dy],i)=>{
+      const sk=spArr[i]||spArr[0];
+      const sh=sk?SPRITES[sk]:null;
+      if(sh&&sh.complete&&sh.naturalWidth){
+        const fr=Math.floor(t*2)%4;
+        cx.drawImage(sh,fr*256,0,256,srcH,dx-sz/2,dy-dstH,sz,dstH);
+      } else {
+        circ(dx,dy-6,8,BODY_COL[customer.type]);
+        circ(dx,dy-18,6,C.skin);
+      }
+    });
+    cx.restore();
+    // patience hearts above circle top
+    const urgent=customer.patience/customer.maxPatience<0.35;
+    const filled=Math.round((customer.patience/customer.maxPatience)*3);
+    for(let i=0;i<3;i++)
+      circ(tcx+(i-1)*10,tcy-tr-10,4,i<filled?(urgent?'#FF2222':'#FF4455'):'#2A2A4A');
+    // group-size badge on circle edge
+    if(n>1){
+      circ(tcx+tr-6,tcy-tr+6,8,'#1A1A40');
+      txt(n+'',tcx+tr-6,tcy-tr+10,7,RECIPES[customer.type].color,'center',true);
+    }
   }
 }
 
@@ -588,7 +633,7 @@ function drawQueueArea(t,seatTarget){
     if(cust){
       const isPickTarget=seatTarget&&seatTarget.cust===cust;
       if(isPickTarget){ cx.shadowColor=C.gold; cx.shadowBlur=14; }
-      drawCustomer(slot.x,slot.y-10,cust.type,cust.waitPatience,cust.maxWait,t,true,cust.sprite);
+      drawCustomer(slot.x,slot.y-10,cust.type,cust.waitPatience,cust.maxWait,t,true,cust.sprite,cust.groupSize||1);
       cx.shadowBlur=0;
       if(isPickTarget) txt('▶ PICK UP ◀',slot.x,slot.y+28,8,C.gold+'CC');
     } else {
@@ -764,7 +809,7 @@ function render(t){
 
   // carried customer — floats above player
   if(carrying){
-    drawCustomer(player.x, player.y-50, carrying.type, carrying.waitPatience, carrying.maxWait, t, true, carrying.sprite);
+    drawCustomer(player.x, player.y-50, carrying.type, carrying.waitPatience, carrying.maxWait, t, true, carrying.sprite, carrying.groupSize||1);
     txt('Walk to a table → SPACE to seat',player.x,player.y-110,9,C.gold);
   }
 
@@ -886,7 +931,16 @@ function render(t){
     // divider
     cx.beginPath();cx.moveTo(W/2-350,H/2);cx.lineTo(W/2-50,H/2);
     cx.strokeStyle=C.grey+'44';cx.lineWidth=1;cx.stroke();
-    txt('PRESS R TO PLAY AGAIN',W/2-200,H/2+100,11,C.white,'center');
+    txt('PRESS R TO PLAY AGAIN',W/2-200,H/2+90,11,C.white,'center');
+
+    // Eli's serving pose (idle frame 0)
+    const eliSheet=SPRITES['server_idle'];
+    if(eliSheet&&eliSheet.complete&&eliSheet.naturalWidth)
+      cx.drawImage(eliSheet,0,0,256,256,W/2-315,H/2-30,80,80);
+
+    // Share on X button
+    rr(W/2-305,H/2+112,210,30,8,'#000000','#CCCCCC',1.5);
+    txt('𝕏  Share on X',W/2-200,H/2+131,10,C.white,'center',true);
 
     // right panel — leaderboard
     rr(W/2+30,H/2-170,340,320,14,'#0D0D3A',C.violet,1.5);
