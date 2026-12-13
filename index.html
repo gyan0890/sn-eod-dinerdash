@@ -18,11 +18,13 @@
     }
     #bg-container canvas { width:100%!important; height:100%!important; }
     #hud {
-      color:#F6BD4B; font-family:monospace; font-size:12px;
-      display:flex; gap:28px; padding:2px 0;
-      position:relative; z-index:1;
+      color:#F6BD4B; font-family:monospace; font-size:14px;
+      display:flex; gap:28px; padding:4px 16px;
+      background:rgba(4,4,14,0.75); border-radius:8px;
+      border:1px solid rgba(246,189,75,0.2);
     }
-    canvas#c { display:block; max-width:100%; height:auto; position:relative; z-index:1; }
+    canvas#c { display:block; position:fixed; image-rendering:pixelated; image-rendering:crisp-edges; z-index:1; }
+    #hud { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:3; white-space:nowrap; }
     #nameWrap {
       position:fixed; display:none; flex-direction:column; align-items:center; gap:4px;
       z-index:2;
@@ -58,7 +60,7 @@ const C = {
   navy:'#07070F', apricot:'#EC796B', gold:'#F6BD4B',
   violet:'#8A6BE8', mint:'#6FD6B5', skin:'#FCE0CF',
   night:'#06060E', white:'#EEEEFF', teal:'#3DD6F5',
-  grey:'#5A5A8A', floor:'#0A0A1E', queue:'#050510',
+  grey:'#5A5A8A', floor:'#101030', queue:'#0A0A22',
 };
 
 // ── RECIPES ──────────────────────────────────────────────────────────────────
@@ -393,15 +395,15 @@ function drawPlayer(x,y,t){
   const sheet=SPRITES[moving?'server_walking':'server_idle'];
   if(sheet&&sheet.complete&&sheet.naturalWidth){
     const fc=moving?6:4, fr=Math.floor(t*10)%fc;
-    const dh=58, dw=58;
+    const dh=90, dw=90;
     cx.save();
-    if(!playerFacingRight){ cx.scale(-1,1); cx.drawImage(sheet,fr*256,0,256,256,-(x+dw/2),y-dh+12,dw,dh); }
-    else cx.drawImage(sheet,fr*256,0,256,256,x-dw/2,y-dh+12,dw,dh);
+    if(!playerFacingRight){ cx.scale(-1,1); cx.drawImage(sheet,fr*256,0,256,256,-(x+dw/2),y-dh+14,dw,dh); }
+    else cx.drawImage(sheet,fr*256,0,256,256,x-dw/2,y-dh+14,dw,dh);
     cx.restore();
     const hn=held.length;
     held.forEach((h,i)=>{
-      const hx=x+(i-(hn-1)/2)*30, hy=y-52-Math.sin(t*2.2+i*1.1)*3;
-      rr(hx-22,hy-9,44,18,4,'rgba(10,10,42,0.9)',C.gold,1.5);
+      const hx=x+(i-(hn-1)/2)*32, hy=y-74-Math.sin(t*2.2+i*1.1)*3;
+      rr(hx-24,hy-9,48,18,4,'rgba(10,10,42,0.9)',C.gold,1.5);
       txt(h.substring(0,8),hx,hy+5,7,C.gold);
     });
     return;
@@ -464,7 +466,7 @@ function drawCustomer(x,y,type,patience,maxP,t,isWaiting,spriteKey){
   if(hasSprite){
     const fps=isWaiting?6:2;
     const fr=Math.floor(t*fps)%4;
-    cx.drawImage(sheet,fr*256,0,256,256,x-23,y-38,46,46);
+    cx.drawImage(sheet,fr*256,0,256,256,x-36,y-60,72,72);
   } else {
     cx.beginPath();cx.ellipse(x,y+10,7,2.5,0,0,Math.PI*2);
     cx.fillStyle='rgba(0,0,0,0.22)';cx.fill();
@@ -478,24 +480,24 @@ function drawCustomer(x,y,type,patience,maxP,t,isWaiting,spriteKey){
   }
 
   // patience hearts
-  const heartY=hasSprite?y-46:y-30;
+  const heartY=hasSprite?y-68:y-30;
   const hc=3, filled=Math.round((patience/maxP)*hc);
   for(let i=0;i<hc;i++){
     const hx=x+(i-1)*10;
     circ(hx,heartY,4,i<filled?(urgent?'#FF2222':'#FF4455'):'#2A2A4A');
   }
 
-  const bubY=hasSprite?y-58:y-30;
+  const bubY=hasSprite?y-82:y-30;
   if(isWaiting){
-    const bw=44,bh=5;
-    rr(x-bw/2,y+(hasSprite?12:16),bw,bh,2,'#1A1A36');
+    const bw=52,bh=5;
+    rr(x-bw/2,y+(hasSprite?16:16),bw,bh,2,'#1A1A36');
     const pct=patience/maxP;
-    rr(x-bw/2,y+(hasSprite?12:16),bw*pct,bh,2,pct>0.5?C.mint:pct>0.25?C.gold:'#FF4455');
-    rr(x+12,bubY,56,14,3,'rgba(10,10,30,0.92)',col,1);
-    txt('Table for 1',x+40,bubY+10,7,col);
+    rr(x-bw/2,y+(hasSprite?16:16),bw*pct,bh,2,pct>0.5?C.mint:pct>0.25?C.gold:'#FF4455');
+    rr(x+14,bubY,60,14,3,'rgba(10,10,30,0.92)',col,1);
+    txt('Table for 1',x+44,bubY+10,7,col);
   } else {
-    rr(x+12,bubY,60,14,3,'rgba(10,10,30,0.92)',col,1);
-    txt('🍽 '+RECIPES[type].name,x+42,bubY+10,8,col);
+    rr(x+14,bubY,64,14,3,'rgba(10,10,30,0.92)',col,1);
+    txt('🍽 '+RECIPES[type].name,x+46,bubY+10,8,col);
   }
 }
 
@@ -505,55 +507,63 @@ function drawTable(table,t,isServeTarget,isSeatHighlight,isActiveSeatTarget){
   const rec=RECIPES[id];
   const urgent=customer&&customer.patience/customer.maxPatience<0.35;
 
+  // round table geometry
+  const tcx=x+w/2, tcy=y+h/2, tr=Math.min(w,h)/2+4;
+
   if(customer){
     const pulse=0.5+0.5*Math.sin(t*(urgent?8:3));
-    cx.beginPath();cx.roundRect(x-6,y-6,w+12,h+12,13);
-    cx.strokeStyle=urgent?`rgba(255,50,50,${pulse*0.7})`:`rgba(255,220,80,${pulse*0.5})`;
-    cx.lineWidth=2;cx.stroke();
+    cx.beginPath();cx.arc(tcx,tcy,tr+8,0,Math.PI*2);
+    cx.strokeStyle=urgent?`rgba(255,80,80,${pulse*0.8})`:`rgba(255,220,80,${pulse*0.6})`;
+    cx.lineWidth=2.5;cx.stroke();
   }
 
-  // pulse empty tables green while carrying a customer
   if(isSeatHighlight&&!customer){
     const pulse=0.4+0.4*Math.sin(t*4);
-    cx.beginPath();cx.roundRect(x-6,y-6,w+12,h+12,13);
-    cx.strokeStyle=isActiveSeatTarget?`rgba(111,214,181,${0.7+pulse*0.3})`:`rgba(111,214,181,${pulse*0.5})`;
+    cx.beginPath();cx.arc(tcx,tcy,tr+8,0,Math.PI*2);
+    cx.strokeStyle=isActiveSeatTarget?`rgba(111,214,181,${0.75+pulse*0.25})`:`rgba(111,214,181,${pulse*0.5})`;
     cx.lineWidth=isActiveSeatTarget?3:1.5;cx.stroke();
-    if(isActiveSeatTarget){
-      txt('▶ SEAT HERE ◀',x+w/2,y-10,8,C.mint);
-    }
+    if(isActiveSeatTarget) txt('▶ SEAT HERE ◀',tcx,y-6,8,C.mint);
   }
 
-  if(isServeTarget){ cx.shadowColor=rec.color; cx.shadowBlur=20; }
-  if(servedFlash>0){ cx.shadowColor=C.mint;    cx.shadowBlur=22; }
+  if(isServeTarget){ cx.shadowColor=rec.color; cx.shadowBlur=22; }
+  if(servedFlash>0){ cx.shadowColor=C.mint;    cx.shadowBlur=24; }
 
-  rr(x,y,w,h,8,'#161640',rec.color,2);
+  // table surface (circle)
+  cx.beginPath();cx.arc(tcx,tcy,tr,0,Math.PI*2);
+  cx.fillStyle='#1E1E50';cx.fill();
+  cx.strokeStyle=rec.color;cx.lineWidth=2.5;cx.stroke();
   cx.shadowBlur=0;
 
-  txt(rec.name, x+w/2,y+16,11,rec.color,'center',true);
-  txt(rec.zone, x+w/2,y+28,8,C.grey);
+  // inner ring decoration
+  cx.beginPath();cx.arc(tcx,tcy,tr-6,0,Math.PI*2);
+  cx.strokeStyle=rec.color+'44';cx.lineWidth=1;cx.stroke();
 
-  // ingredient tags — gold highlight if player holds this one
-  const iw=(w-18)/3;
+  txt(rec.name,tcx,tcy-6,10,rec.color,'center',true);
+  txt(rec.zone,tcx,tcy+8,7,'#AAAADD','center');
+
+  // ingredient pills along bottom arc of table
+  const iw=Math.min((w-12)/3,38);
   rec.ings.forEach((ing,i)=>{
-    const ix=x+8+i*(iw+1), iy=y+34;
+    const ix=x+6+i*(iw+2), iy=y+h-26;
     const have=held.includes(ing);
-    rr(ix,iy,iw,22,3,
-      have?'rgba(255,220,80,0.18)':'rgba(255,255,255,0.05)',
-      have?C.gold:null, 1
+    rr(ix,iy,iw,18,4,
+      have?'rgba(255,220,80,0.22)':'rgba(255,255,255,0.07)',
+      have?C.gold:'#3A3A6A',1
     );
-    txt(ing.substring(0,9),ix+iw/2,iy+15,7,have?C.gold:C.grey);
-    if(have) txt('✓',ix+iw-5,iy+9,8,C.gold);
+    txt(ing.substring(0,7),ix+iw/2,iy+13,6.5,have?C.gold:'#9898CC');
+    if(have) txt('✓',ix+iw-4,iy+9,7,C.gold);
   });
 
   if(servedFlash>0){
     cx.globalAlpha=Math.min(1,servedFlash);
-    circ(x+w/2,y+h/2,24,C.mint+'55');
-    txt('✓',x+w/2,y+h/2+8,20,C.mint,'center',true);
+    cx.beginPath();cx.arc(tcx,tcy,tr,0,Math.PI*2);
+    cx.fillStyle=C.mint+'33';cx.fill();
+    txt('✓',tcx,tcy+8,22,C.mint,'center',true);
     cx.globalAlpha=1;
   }
 
   if(customer){
-    drawCustomer(x+w/2,y+h-16,customer.type,customer.patience,customer.maxPatience,t,false,customer.sprite);
+    drawCustomer(x+w/2,y+h+28,customer.type,customer.patience,customer.maxPatience,t,false,customer.sprite);
   }
 }
 
@@ -721,10 +731,10 @@ function render(t){
   rr(DINING.x,DINING.y,DINING.w,DINING.h,12,C.floor);
   // subtle inner glow
   const floorGlow=cx.createRadialGradient(DINING.x+DINING.w/2,DINING.y+DINING.h/2,20,DINING.x+DINING.w/2,DINING.y+DINING.h/2,DINING.w*0.7);
-  floorGlow.addColorStop(0,'rgba(80,60,180,0.06)'); floorGlow.addColorStop(1,'rgba(0,0,0,0)');
+  floorGlow.addColorStop(0,'rgba(90,70,200,0.12)'); floorGlow.addColorStop(1,'rgba(0,0,0,0)');
   cx.fillStyle=floorGlow; cx.fillRect(DINING.x,DINING.y,DINING.w,DINING.h);
   // dot grid
-  cx.fillStyle='rgba(255,255,255,0.055)';
+  cx.fillStyle='rgba(255,255,255,0.1)';
   for(let gx=DINING.x+40;gx<DINING.x+DINING.w;gx+=40){
     for(let gy=DINING.y+40;gy<DINING.y+DINING.h;gy+=40){
       cx.beginPath();cx.arc(gx,gy,1,0,Math.PI*2);cx.fill();
@@ -761,8 +771,8 @@ function render(t){
 
   // carried customer — floats above player
   if(carrying){
-    drawCustomer(player.x, player.y-32, carrying.type, carrying.waitPatience, carrying.maxWait, t, true, carrying.sprite);
-    txt('Walk to a table → SPACE to seat',player.x,player.y-56,8,C.gold);
+    drawCustomer(player.x, player.y-50, carrying.type, carrying.waitPatience, carrying.maxWait, t, true, carrying.sprite);
+    txt('Walk to a table → SPACE to seat',player.x,player.y-110,9,C.gold);
   }
 
   // arrow guide → matching table as soon as any ingredient is held
@@ -816,13 +826,13 @@ function render(t){
   txt('STARKNET DINER 2026', W/2, 20, 13, C.gold, 'center', true);
   cx.shadowBlur=0; cx.restore();
 
-  // mini recipe guide — compact top-right
-  const gx=W-8;
-  txt('RECIPES', gx-70, DINING.y+12, 8, C.grey+'AA', 'right', true);
+  // mini recipe guide — right wall strip only
+  const rwX=DINING.x+DINING.w+6, rwW=W-rwX-4, rwMx=rwX+rwW/2;
+  txt('RECIPES',rwMx,DINING.y+12,7.5,C.grey+'AA');
   RK.forEach((key,i)=>{
-    const rec=RECIPES[key];
-    txt(`${rec.name}:`, gx-145, DINING.y+24+i*17, 8, rec.color, 'right', true);
-    txt(rec.ings.map(s=>s.substring(0,8)).join(' · '), gx, DINING.y+24+i*17, 7, C.grey, 'right');
+    const rec=RECIPES[key], gy=DINING.y+26+i*58;
+    txt(rec.name,rwMx,gy,8.5,rec.color,'center',true);
+    rec.ings.forEach((ing,j)=>txt('· '+ing.substring(0,11),rwX+4,gy+10+j*11,6.5,C.grey+'99','left'));
   });
 
   // instructions strip (top of queue area)
@@ -939,6 +949,18 @@ window.addEventListener('resize', ()=>{ if(!gameStarted) positionNameInput(); })
 
 // ── SPRITE LOADER ─────────────────────────────────────────────────────────────
 loadSprites();
+
+// ── FIT CANVAS TO VIEWPORT ───────────────────────────────────────────────────
+function fitCanvas(){
+  const sx=window.innerWidth/W, sy=window.innerHeight/H;
+  const scale=Math.min(sx,sy);
+  const dw=Math.round(W*scale), dh=Math.round(H*scale);
+  cv.style.width=dw+'px'; cv.style.height=dh+'px';
+  cv.style.left=Math.round((window.innerWidth-dw)/2)+'px';
+  cv.style.top=Math.round((window.innerHeight-dh)/2)+'px';
+}
+fitCanvas();
+window.addEventListener('resize',fitCanvas);
 
 // ── P5.JS COSMIC BACKGROUND ──────────────────────────────────────────────────
 new p5(p=>{
