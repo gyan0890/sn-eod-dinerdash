@@ -3,21 +3,29 @@
 <head>
   <meta charset="utf-8">
   <title>Starknet Diner 2026</title>
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js"></script>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
     body {
-      background:#0C0C4F;
+      background:#05050E;
       display:flex; flex-direction:column;
       align-items:center; justify-content:center;
       height:100vh; overflow:hidden; user-select:none;
     }
+    #bg-container {
+      position:fixed; top:0; left:0; width:100%; height:100%;
+      z-index:0; pointer-events:none;
+    }
+    #bg-container canvas { width:100%!important; height:100%!important; }
     #hud {
       color:#F6BD4B; font-family:monospace; font-size:12px;
       display:flex; gap:28px; padding:2px 0;
+      position:relative; z-index:1;
     }
-    canvas { display:block; max-width:100%; height:auto; }
+    canvas#c { display:block; max-width:100%; height:auto; position:relative; z-index:1; }
     #nameWrap {
-      position:absolute; display:none; flex-direction:column; align-items:center; gap:4px;
+      position:fixed; display:none; flex-direction:column; align-items:center; gap:4px;
+      z-index:2;
     }
     #nameInput {
       background:#0D0D3A; border:1.5px solid #F6BD4B; color:#F6BD4B;
@@ -29,6 +37,7 @@
   </style>
 </head>
 <body>
+  <div id="bg-container"></div>
   <div id="hud">
     <span>TIPS $<span id="score">0</span></span>
     <span>TIME <span id="timer">120</span>s</span>
@@ -46,10 +55,10 @@
 <script>
 // ── PALETTE ──────────────────────────────────────────────────────────────────
 const C = {
-  navy:'#131365', apricot:'#EC796B', gold:'#F6BD4B',
+  navy:'#07070F', apricot:'#EC796B', gold:'#F6BD4B',
   violet:'#8A6BE8', mint:'#6FD6B5', skin:'#FCE0CF',
-  night:'#0C0C4F', white:'#FFFFFF', teal:'#3DD6F5',
-  grey:'#5A5A8A', floor:'#0F1035', queue:'#0A0A28',
+  night:'#06060E', white:'#EEEEFF', teal:'#3DD6F5',
+  grey:'#5A5A8A', floor:'#0A0A1E', queue:'#050510',
 };
 
 // ── RECIPES ──────────────────────────────────────────────────────────────────
@@ -66,6 +75,19 @@ const RECIPES = {
     ings:['Simplicity','Deliberation','Agility'] },
 };
 const RK = Object.keys(RECIPES);
+
+// ── SPRITES ───────────────────────────────────────────────────────────────────
+const CUST_SPRITE_NAMES = ['casual_girl','colourful_girl','cool_dude','lady_green','like_gyan','old_uncle','wild_girl','yellow_sweater_girl'];
+const SPRITES = {};
+let playerFacingRight = true;
+function loadSprites(){
+  ['server_walking','server_idle'].forEach(name=>{
+    SPRITES[name]=new Image(); SPRITES[name].src=`charactersprite/${name}.png`;
+  });
+  CUST_SPRITE_NAMES.forEach(name=>{
+    SPRITES[name]=new Image(); SPRITES[name].src=`charactersprite/${name}.png`;
+  });
+}
 
 // ── CANVAS ───────────────────────────────────────────────────────────────────
 const cv = document.getElementById('c');
@@ -247,7 +269,8 @@ function spawnCustomer(){
   if(waitQueue.length>=3) return;
   // Customers are generic — visual style cycles through protocol colors as cosmetic only
   const type=RK[Math.floor(Math.random()*RK.length)];
-  waitQueue.push({ type, generic:true, waitPatience:18, maxWait:18, dinePatience:0, maxDine:20 });
+  const sprite=CUST_SPRITE_NAMES[Math.floor(Math.random()*CUST_SPRITE_NAMES.length)];
+  waitQueue.push({ type, sprite, generic:true, waitPatience:18, maxWait:18, dinePatience:0, maxDine:20 });
 }
 
 // ── INTERACTIONS ──────────────────────────────────────────────────────────────
@@ -334,7 +357,7 @@ function doInteract(target){
   if(target.kind==='seat_at'){
     const table=target.table;
     // Customer adopts the table's protocol — table determines the order
-    table.customer={ type:table.id, patience:20, maxPatience:20 };
+    table.customer={ type:table.id, sprite:carrying.sprite, patience:20, maxPatience:20 };
     carrying=null;
     feedback.push({ x:table.x+TW/2, y:table.y-10, text:'Seated!', col:C.mint, life:1.0, sz:10 });
   }
@@ -365,6 +388,25 @@ function doInteract(target){
 
 // ── DRAWING: PLAYER ──────────────────────────────────────────────────────────
 function drawPlayer(x,y,t){
+  // ── Sprite rendering ─────────────────────────────────────────────────────
+  const moving=!!(keys['ArrowLeft']||keys['a']||keys['A']||keys['ArrowRight']||keys['d']||keys['D']||keys['ArrowUp']||keys['w']||keys['W']||keys['ArrowDown']||keys['s']||keys['S']);
+  const sheet=SPRITES[moving?'server_walking':'server_idle'];
+  if(sheet&&sheet.complete&&sheet.naturalWidth){
+    const fc=moving?6:4, fr=Math.floor(t*10)%fc;
+    const dh=58, dw=58;
+    cx.save();
+    if(!playerFacingRight){ cx.scale(-1,1); cx.drawImage(sheet,fr*256,0,256,256,-(x+dw/2),y-dh+12,dw,dh); }
+    else cx.drawImage(sheet,fr*256,0,256,256,x-dw/2,y-dh+12,dw,dh);
+    cx.restore();
+    const hn=held.length;
+    held.forEach((h,i)=>{
+      const hx=x+(i-(hn-1)/2)*30, hy=y-52-Math.sin(t*2.2+i*1.1)*3;
+      rr(hx-22,hy-9,44,18,4,'rgba(10,10,42,0.9)',C.gold,1.5);
+      txt(h.substring(0,8),hx,hy+5,7,C.gold);
+    });
+    return;
+  }
+  // ── Fallback: procedural ──────────────────────────────────────────────────
   const bob=Math.sin(t*3.2)*2;
   const blink=Math.sin(t*0.6)>0.92;
   x=Math.round(x); y=Math.round(y+bob);
@@ -410,43 +452,50 @@ function drawPlayer(x,y,t){
 const HAIR_COL = { btcfi:'#8B6914', privacy:'#3A1468', ecosystem:'#0A3A1A', protocol:'#1A1A26', l1:'#0A3A4A' };
 const BODY_COL = { btcfi:'#7A5810', privacy:'#4A2A88', ecosystem:'#1A5A30', protocol:'#4A2020', l1:'#0A4A5A' };
 
-function drawCustomer(x,y,type,patience,maxP,t,isWaiting){
+function drawCustomer(x,y,type,patience,maxP,t,isWaiting,spriteKey){
   const col=RECIPES[type].color;
   const urgent=patience/maxP<0.35;
   const shakeX=urgent?Math.sin(t*9)*1.5:0;
   x=Math.round(x+shakeX); y=Math.round(y+Math.sin(t*2.1+x*0.01)*1.5);
 
-  cx.beginPath();cx.ellipse(x,y+10,7,2.5,0,0,Math.PI*2);
-  cx.fillStyle='rgba(0,0,0,0.22)';cx.fill();
+  const sheet=spriteKey?SPRITES[spriteKey]:null;
+  const hasSprite=sheet&&sheet.complete&&sheet.naturalWidth;
 
-  rr(x-5,y+4,4,9,1,BODY_COL[type]); rr(x+1,y+4,4,9,1,BODY_COL[type]);
-  rr(x-7,y-5,14,11,3,BODY_COL[type]);
-  circ(x,y-14,10,C.skin);
-  circ(x,y-14,10,null,col,1.2);
-  cx.beginPath();cx.arc(x,y-16,10,Math.PI+0.1,Math.PI*2-0.1);
-  cx.fillStyle=HAIR_COL[type];cx.fill();
-  circ(x-3,y-14,1.8,'#1A1A3A'); circ(x+3,y-14,1.8,'#1A1A3A');
-
-  // patience hearts
-  const hc=3, filled=Math.round((patience/maxP)*hc);
-  for(let i=0;i<hc;i++){
-    const hx=x+(i-1)*10, hy=y-30;
-    circ(hx,hy,4,i<filled?(urgent?'#FF2222':'#FF4455'):'#2A2A4A');
+  if(hasSprite){
+    const fps=isWaiting?6:2;
+    const fr=Math.floor(t*fps)%4;
+    cx.drawImage(sheet,fr*256,0,256,256,x-23,y-38,46,46);
+  } else {
+    cx.beginPath();cx.ellipse(x,y+10,7,2.5,0,0,Math.PI*2);
+    cx.fillStyle='rgba(0,0,0,0.22)';cx.fill();
+    rr(x-5,y+4,4,9,1,BODY_COL[type]); rr(x+1,y+4,4,9,1,BODY_COL[type]);
+    rr(x-7,y-5,14,11,3,BODY_COL[type]);
+    circ(x,y-14,10,C.skin);
+    circ(x,y-14,10,null,col,1.2);
+    cx.beginPath();cx.arc(x,y-16,10,Math.PI+0.1,Math.PI*2-0.1);
+    cx.fillStyle=HAIR_COL[type];cx.fill();
+    circ(x-3,y-14,1.8,'#1A1A3A'); circ(x+3,y-14,1.8,'#1A1A3A');
   }
 
+  // patience hearts
+  const heartY=hasSprite?y-46:y-30;
+  const hc=3, filled=Math.round((patience/maxP)*hc);
+  for(let i=0;i<hc;i++){
+    const hx=x+(i-1)*10;
+    circ(hx,heartY,4,i<filled?(urgent?'#FF2222':'#FF4455'):'#2A2A4A');
+  }
+
+  const bubY=hasSprite?y-58:y-30;
   if(isWaiting){
-    // patience bar below customer
-    const bw=44, bh=5;
-    rr(x-bw/2,y+16,bw,bh,2,'#1A1A36');
+    const bw=44,bh=5;
+    rr(x-bw/2,y+(hasSprite?12:16),bw,bh,2,'#1A1A36');
     const pct=patience/maxP;
-    rr(x-bw/2,y+16,bw*pct,bh,2,pct>0.5?C.mint:pct>0.25?C.gold:'#FF4455');
-    // speech bubble
-    rr(x+12,y-30,56,14,3,'rgba(16,16,50,0.9)',col,1);
-    txt('Table for 1',x+40,y-20,7,col);
+    rr(x-bw/2,y+(hasSprite?12:16),bw*pct,bh,2,pct>0.5?C.mint:pct>0.25?C.gold:'#FF4455');
+    rr(x+12,bubY,56,14,3,'rgba(10,10,30,0.92)',col,1);
+    txt('Table for 1',x+40,bubY+10,7,col);
   } else {
-    // show the table's order (type = table.id when seated)
-    rr(x+12,y-30,60,14,3,'rgba(16,16,50,0.9)',col,1);
-    txt('🍽 '+RECIPES[type].name,x+42,y-20,8,col);
+    rr(x+12,bubY,60,14,3,'rgba(10,10,30,0.92)',col,1);
+    txt('🍽 '+RECIPES[type].name,x+42,bubY+10,8,col);
   }
 }
 
@@ -504,7 +553,7 @@ function drawTable(table,t,isServeTarget,isSeatHighlight,isActiveSeatTarget){
   }
 
   if(customer){
-    drawCustomer(x+w/2,y+h-16,customer.type,customer.patience,customer.maxPatience,t,false);
+    drawCustomer(x+w/2,y+h-16,customer.type,customer.patience,customer.maxPatience,t,false,customer.sprite);
   }
 }
 
@@ -536,7 +585,7 @@ function drawQueueArea(t,seatTarget){
     if(cust){
       const isPickTarget=seatTarget&&seatTarget.cust===cust;
       if(isPickTarget){ cx.shadowColor=C.gold; cx.shadowBlur=14; }
-      drawCustomer(slot.x,slot.y-10,cust.type,cust.waitPatience,cust.maxWait,t,true);
+      drawCustomer(slot.x,slot.y-10,cust.type,cust.waitPatience,cust.maxWait,t,true,cust.sprite);
       cx.shadowBlur=0;
       if(isPickTarget) txt('▶ PICK UP ◀',slot.x,slot.y+28,8,C.gold+'CC');
     } else {
@@ -613,6 +662,7 @@ function update(dt,t){
   if(keys['ArrowUp']   ||keys['w']||keys['W']) dy-=1;
   if(keys['ArrowDown'] ||keys['s']||keys['S']) dy+=1;
   if(dx&&dy){ dx*=0.707; dy*=0.707; }
+  if(dx>0) playerFacingRight=true; else if(dx<0) playerFacingRight=false;
 
   // combined bounding box: dining + queue (they share x range)
   const minX=DINING.x+player.r, maxX=DINING.x+DINING.w-player.r;
@@ -659,16 +709,23 @@ function update(dt,t){
 // ── RENDER ───────────────────────────────────────────────────────────────────
 function render(t){
   cx.clearRect(0,0,W,H);
-  cx.fillStyle=C.night;cx.fillRect(0,0,W,H);
+  // deep vignette around the canvas edges (p5 stars show through transparent areas)
+  const vg=cx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,H*0.85);
+  vg.addColorStop(0,'rgba(5,5,14,0)'); vg.addColorStop(1,'rgba(3,3,10,0.7)');
+  cx.fillStyle=vg; cx.fillRect(0,0,W,H);
 
   // dining room floor
-  rr(DINING.x,DINING.y,DINING.w,DINING.h,10,C.floor);
-  cx.strokeStyle='rgba(255,255,255,0.025)';cx.lineWidth=1;
+  rr(DINING.x,DINING.y,DINING.w,DINING.h,12,C.floor);
+  // subtle inner glow
+  const floorGlow=cx.createRadialGradient(DINING.x+DINING.w/2,DINING.y+DINING.h/2,20,DINING.x+DINING.w/2,DINING.y+DINING.h/2,DINING.w*0.7);
+  floorGlow.addColorStop(0,'rgba(80,60,180,0.06)'); floorGlow.addColorStop(1,'rgba(0,0,0,0)');
+  cx.fillStyle=floorGlow; cx.fillRect(DINING.x,DINING.y,DINING.w,DINING.h);
+  // dot grid
+  cx.fillStyle='rgba(255,255,255,0.055)';
   for(let gx=DINING.x+40;gx<DINING.x+DINING.w;gx+=40){
-    cx.beginPath();cx.moveTo(gx,DINING.y);cx.lineTo(gx,DINING.y+DINING.h);cx.stroke();
-  }
-  for(let gy=DINING.y+40;gy<DINING.y+DINING.h;gy+=40){
-    cx.beginPath();cx.moveTo(DINING.x,gy);cx.lineTo(DINING.x+DINING.w,gy);cx.stroke();
+    for(let gy=DINING.y+40;gy<DINING.y+DINING.h;gy+=40){
+      cx.beginPath();cx.arc(gx,gy,1,0,Math.PI*2);cx.fill();
+    }
   }
 
   // wall station zone labels (inside floor edges)
@@ -701,7 +758,7 @@ function render(t){
 
   // carried customer — floats above player
   if(carrying){
-    drawCustomer(player.x, player.y-32, carrying.type, carrying.waitPatience, carrying.maxWait, t, true);
+    drawCustomer(player.x, player.y-32, carrying.type, carrying.waitPatience, carrying.maxWait, t, true, carrying.sprite);
     txt('Walk to a table → SPACE to seat',player.x,player.y-56,8,C.gold);
   }
 
@@ -750,8 +807,11 @@ function render(t){
   // action prompt
   drawPrompt(target);
 
-  // title
-  txt('STARKNET DINER 2026', W/2, 18, 13, C.gold, 'center', true);
+  // title with glow
+  cx.save();
+  cx.shadowColor=C.gold; cx.shadowBlur=18;
+  txt('STARKNET DINER 2026', W/2, 20, 13, C.gold, 'center', true);
+  cx.shadowBlur=0; cx.restore();
 
   // mini recipe guide — compact top-right
   const gx=W-8;
@@ -769,12 +829,19 @@ function render(t){
   // start screen
   if(!gameStarted){
     positionNameInput();
-    cx.fillStyle='rgba(5,5,30,0.88)';cx.fillRect(0,0,W,H);
+    cx.fillStyle='rgba(4,4,12,0.92)';cx.fillRect(0,0,W,H);
     const mx=W/2, my=H/2;
-    // card (taller to fit name input + button)
-    rr(mx-250,my-200,500,440,16,'#0D0D3A',C.gold,2);
-    txt('STARKNET DINER 2026',mx,my-168,18,C.gold,'center',true);
-    txt('Feed the ecosystem. Earn tips. Build the future.',mx,my-142,9,C.grey);
+    // outer glow ring
+    cx.save();cx.shadowColor=C.gold+'55';cx.shadowBlur=40;
+    rr(mx-252,my-202,504,444,18,'rgba(10,8,32,0.97)',C.gold+'66',1.5);
+    cx.shadowBlur=0;cx.restore();
+    // card inner
+    rr(mx-250,my-200,500,440,16,'rgba(8,6,26,0.0)');
+    // title glow
+    cx.save();cx.shadowColor=C.gold;cx.shadowBlur=24;
+    txt('STARKNET DINER 2026',mx,my-168,20,C.gold,'center',true);
+    cx.shadowBlur=0;cx.restore();
+    txt('Feed the ecosystem. Earn tips. Build the future.',mx,my-144,9,C.grey);
 
     // step rows
     const steps=[
@@ -862,9 +929,57 @@ function loop(ts){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(ts=>{ lastTime=ts; requestAnimationFrame(loop); });
-// show name input immediately on load (before rAF fires)
 window.addEventListener('load', ()=>{ positionNameInput(); nameInput.focus(); });
 window.addEventListener('resize', ()=>{ if(!gameStarted) positionNameInput(); });
+
+// ── SPRITE LOADER ─────────────────────────────────────────────────────────────
+loadSprites();
+
+// ── P5.JS COSMIC BACKGROUND ──────────────────────────────────────────────────
+new p5(p=>{
+  let stars=[], nebs=[];
+  const NEBCOLS=[[55,18,110],[18,45,105],[88,22,52],[16,65,98],[45,10,75],[22,80,60]];
+
+  p.setup=()=>{
+    p.createCanvas(p.windowWidth,p.windowHeight).parent('bg-container');
+    p.frameRate(22);
+    stars=Array.from({length:340},()=>({
+      x:p.random(p.width), y:p.random(p.height),
+      r:p.random(0.4,2.2), s:p.random(0.3,1.8), ph:p.random(p.TWO_PI)
+    }));
+    nebs=NEBCOLS.map(col=>({
+      col, x:p.random(p.width), y:p.random(p.height),
+      r:p.random(120,240), drift:p.random(-0.08,0.08)
+    }));
+  };
+
+  p.draw=()=>{
+    p.background(5,5,13);
+    p.noStroke();
+    // nebula blobs
+    nebs.forEach(n=>{
+      n.x+=n.drift*0.3; n.y+=n.drift*0.15;
+      if(n.x<-n.r) n.x=p.width+n.r;
+      if(n.x>p.width+n.r) n.x=-n.r;
+      const g=p.drawingContext.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r);
+      g.addColorStop(0,`rgba(${n.col.join(',')},0.13)`);
+      g.addColorStop(0.5,`rgba(${n.col.join(',')},0.05)`);
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      p.drawingContext.fillStyle=g;
+      p.drawingContext.beginPath();
+      p.drawingContext.arc(n.x,n.y,n.r,0,Math.PI*2);
+      p.drawingContext.fill();
+    });
+    // stars with twinkling
+    stars.forEach(s=>{
+      const a=90+90*Math.sin(p.frameCount*0.022*s.s+s.ph);
+      p.fill(210,210,255,a);
+      p.circle(s.x,s.y,s.r*2);
+    });
+  };
+
+  p.windowResized=()=>p.resizeCanvas(p.windowWidth,p.windowHeight);
+});
 </script>
 </body>
 </html>
