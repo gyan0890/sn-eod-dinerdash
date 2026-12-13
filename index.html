@@ -395,7 +395,7 @@ function drawPlayer(x,y,t){
   const sheet=SPRITES[moving?'server_walking':'server_idle'];
   if(sheet&&sheet.complete&&sheet.naturalWidth){
     const fc=moving?6:4, fr=Math.floor(t*10)%fc;
-    const dh=90, dw=90;
+    const dh=112, dw=112;
     cx.save();
     if(!playerFacingRight){ cx.scale(-1,1); cx.drawImage(sheet,fr*256,0,256,256,-(x+dw/2),y-dh+14,dw,dh); }
     else cx.drawImage(sheet,fr*256,0,256,256,x-dw/2,y-dh+14,dw,dh);
@@ -466,7 +466,7 @@ function drawCustomer(x,y,type,patience,maxP,t,isWaiting,spriteKey){
   if(hasSprite){
     const fps=isWaiting?6:2;
     const fr=Math.floor(t*fps)%4;
-    cx.drawImage(sheet,fr*256,0,256,256,x-36,y-60,72,72);
+    cx.drawImage(sheet,fr*256,0,256,256,x-48,y-80,96,96);
   } else {
     cx.beginPath();cx.ellipse(x,y+10,7,2.5,0,0,Math.PI*2);
     cx.fillStyle='rgba(0,0,0,0.22)';cx.fill();
@@ -480,14 +480,14 @@ function drawCustomer(x,y,type,patience,maxP,t,isWaiting,spriteKey){
   }
 
   // patience hearts
-  const heartY=hasSprite?y-68:y-30;
+  const heartY=hasSprite?y-90:y-30;
   const hc=3, filled=Math.round((patience/maxP)*hc);
   for(let i=0;i<hc;i++){
     const hx=x+(i-1)*10;
     circ(hx,heartY,4,i<filled?(urgent?'#FF2222':'#FF4455'):'#2A2A4A');
   }
 
-  const bubY=hasSprite?y-82:y-30;
+  const bubY=hasSprite?y-108:y-30;
   if(isWaiting){
     const bw=52,bh=5;
     rr(x-bw/2,y+(hasSprite?16:16),bw,bh,2,'#1A1A36');
