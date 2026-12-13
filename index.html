@@ -191,6 +191,11 @@ function positionNameInput(){
   nameWrap.style.top=`${cy2}px`;
   nameWrap.style.position='fixed';
   nameWrap.style.display='flex';
+  // scale input to match canvas zoom
+  nameInput.style.width=`${220*sx}px`;
+  nameInput.style.fontSize=`${13*Math.min(sx,sy)}px`;
+  nameInput.style.padding=`${7*sy}px ${14*sx}px`;
+  nameInput.style.borderRadius=`${8*sx}px`;
 }
 function hideNameInput(){ nameWrap.style.display='none'; }
 let held=[];            // ingredient names being held (max 3)
@@ -878,7 +883,7 @@ function render(t){
     rr(mx-110,my+206,220,42,10,C.apricot);
     cx.globalAlpha=1;
     txt('▶  START GAME',mx,my+232,14,'#0D0D3A','center',true);
-    txt('SPACE or Enter',mx,my+256,8,C.grey+'88');
+    txt('SPACE or Enter',mx,my+256,8,'#8888BB');
     return;
   }
 
