@@ -103,11 +103,11 @@ const QUEUE  = { x:90, y:DINING.y+DINING.h+14, w:720, h:148 }; // waiting area
 // ── TABLES (5: 3 top row, 2 bottom row) ──────────────────────────────────────
 const TW=130, TH=84;
 const TABLES = [
-  { id:'btcfi',     x:DINING.x+58,                   y:DINING.y+28 },  // top-left
-  { id:'l1',        x:DINING.x+DINING.w/2-TW/2,      y:DINING.y+28 },  // top-center
-  { id:'privacy',   x:DINING.x+DINING.w-TW-58,       y:DINING.y+28 },  // top-right
-  { id:'ecosystem', x:DINING.x+96,                   y:DINING.y+DINING.h-TH-28 }, // bottom-left
-  { id:'protocol',  x:DINING.x+DINING.w-TW-96,       y:DINING.y+DINING.h-TH-28 }, // bottom-right
+  { id:'btcfi',     x:DINING.x+58,                   y:DINING.y+50 },  // top-left
+  { id:'l1',        x:DINING.x+DINING.w/2-TW/2,      y:DINING.y+50 },  // top-center
+  { id:'privacy',   x:DINING.x+DINING.w-TW-58,       y:DINING.y+50 },  // top-right
+  { id:'ecosystem', x:DINING.x+96,                   y:DINING.y+DINING.h-TH-54 }, // bottom-left
+  { id:'protocol',  x:DINING.x+DINING.w-TW-96,       y:DINING.y+DINING.h-TH-54 }, // bottom-right
 ].map(t=>({ ...t, w:TW, h:TH, customer:null, servedFlash:0 }));
 
 // ── STATIONS — on the INNER walls of the dining room (always visible) ─────────
@@ -538,37 +538,22 @@ function drawTable(table,t,isServeTarget,isSeatHighlight,isActiveSeatTarget){
   cx.beginPath();cx.arc(tcx,tcy,tr-6,0,Math.PI*2);
   cx.strokeStyle=rec.color+'44';cx.lineWidth=1;cx.stroke();
 
-  // recipe name in table center (above customer head, always visible)
-  txt(rec.name,tcx,tcy+5,10,rec.color,'center',true);
+  // recipe name + zone
+  txt(rec.name,tcx,tcy+2,10,rec.color,'center',true);
+  txt(rec.zone,tcx,tcy+16,7,'#9898CC','center');
 
-  // ── 3 dishes in top arc of table ─────────────────────────────────────────
-  // angles 210°/270°/330° → upper-left/top/upper-right in canvas (y↓ so sin is -ve)
-  const plateDist=tr*0.55, plateR=15;
-  [210,270,330].forEach((deg,i)=>{
-    const rad=deg*Math.PI/180;
-    const dx=tcx+Math.cos(rad)*plateDist;
-    const dy=tcy+Math.sin(rad)*plateDist;
-    const have=held.includes(rec.ings[i]);
-    // plate shadow
-    cx.beginPath();cx.ellipse(dx+1,dy+2,plateR,3,0,0,Math.PI*2);
-    cx.fillStyle='rgba(0,0,0,0.3)';cx.fill();
-    // plate surface
-    cx.beginPath();cx.arc(dx,dy,plateR,0,Math.PI*2);
-    cx.fillStyle=have?'rgba(255,215,60,0.18)':'rgba(10,10,36,0.95)';cx.fill();
-    if(have){cx.save();cx.shadowColor=C.gold;cx.shadowBlur=10;}
-    cx.strokeStyle=have?C.gold:rec.color+'BB';cx.lineWidth=have?2:1.3;cx.stroke();
-    if(have) cx.restore();
-    // inner ring (plate detail)
-    cx.beginPath();cx.arc(dx,dy,plateR-5,0,Math.PI*2);
-    cx.strokeStyle=have?C.gold+'55':'#252560';cx.lineWidth=0.9;cx.stroke();
-    // ingredient name on plate
-    txt(rec.ings[i].substring(0,8),dx,dy+4,5.5,have?C.gold:'#BBBBD8','center');
-    // checkmark badge when held
-    if(have){
-      cx.beginPath();cx.arc(dx+plateR-2,dy-plateR+2,5,0,Math.PI*2);
-      cx.fillStyle=C.gold;cx.fill();
-      txt('✓',dx+plateR-2,dy-plateR+6,6,'#1A1A1A','center',true);
-    }
+  // ingredient tags in a compact row inside the lower half of the circle
+  const iw=36, igap=4, totalW=rec.ings.length*(iw+igap)-igap;
+  rec.ings.forEach((ing,i)=>{
+    const have=held.includes(ing);
+    const ix=tcx - totalW/2 + i*(iw+igap);
+    const iy=tcy+22;
+    rr(ix,iy,iw,16,4,
+      have?'rgba(255,215,60,0.22)':'rgba(255,255,255,0.07)',
+      have?C.gold:rec.color+'66',1
+    );
+    txt(ing.replace(/\s+/g,'').substring(0,6),ix+iw/2,iy+12,5.5,have?C.gold:'#AAAACC');
+    if(have){txt('✓',ix+iw-4,iy+8,6,C.gold);}
   });
 
   if(servedFlash>0){
@@ -843,14 +828,6 @@ function render(t){
   txt('STARKNET DINER 2026', W/2, 20, 13, C.gold, 'center', true);
   cx.shadowBlur=0; cx.restore();
 
-  // mini recipe guide — right wall strip only
-  const rwX=DINING.x+DINING.w+6, rwW=W-rwX-4, rwMx=rwX+rwW/2;
-  txt('RECIPES',rwMx,DINING.y+12,7.5,C.grey+'AA');
-  RK.forEach((key,i)=>{
-    const rec=RECIPES[key], gy=DINING.y+26+i*58;
-    txt(rec.name,rwMx,gy,8.5,rec.color,'center',true);
-    rec.ings.forEach((ing,j)=>txt('· '+ing.substring(0,11),rwX+4,gy+10+j*11,6.5,C.grey+'99','left'));
-  });
 
   // instructions strip (top of queue area)
   txt('① SPACE = pick up customer → walk to table → SPACE = seat     ② Walk to same wall zone → SPACE = pick up ×3     ③ Follow arrow → SPACE = serve     ④ DEL = drop all held',
