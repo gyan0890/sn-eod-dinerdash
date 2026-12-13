@@ -709,6 +709,9 @@ function update(dt,t){
 // ── RENDER ───────────────────────────────────────────────────────────────────
 function render(t){
   cx.clearRect(0,0,W,H);
+
+  // only draw game world when actively playing
+  if(gameStarted && !gameOver){
   // deep vignette around the canvas edges (p5 stars show through transparent areas)
   const vg=cx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,H*0.85);
   vg.addColorStop(0,'rgba(5,5,14,0)'); vg.addColorStop(1,'rgba(3,3,10,0.7)');
@@ -826,10 +829,12 @@ function render(t){
   txt('① SPACE = pick up customer → walk to table → SPACE = seat     ② Walk to same wall zone → SPACE = pick up ×3     ③ Follow arrow → SPACE = serve     ④ DEL = drop all held',
     QUEUE.x+QUEUE.w/2, QUEUE.y-6, 8, C.grey+'99');
 
+  } // end gameStarted && !gameOver
+
   // start screen
   if(!gameStarted){
     positionNameInput();
-    cx.fillStyle='rgba(4,4,12,0.92)';cx.fillRect(0,0,W,H);
+    cx.fillStyle='rgba(4,4,14,0.97)';cx.fillRect(0,0,W,H);
     const mx=W/2, my=H/2;
     // outer glow ring
     cx.save();cx.shadowColor=C.gold+'55';cx.shadowBlur=40;
