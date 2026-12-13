@@ -543,23 +543,9 @@ function drawTable(table,t,isServeTarget,isSeatHighlight,isActiveSeatTarget){
   cx.beginPath();cx.arc(tcx,tcy,tr-6,0,Math.PI*2);
   cx.strokeStyle=rec.color+'44';cx.lineWidth=1;cx.stroke();
 
-  // recipe name + zone
+  // recipe name + zone only — colour ring signals the ingredient set
   txt(rec.name,tcx,tcy+2,10,rec.color,'center',true);
   txt(rec.zone,tcx,tcy+16,7,'#9898CC','center');
-
-  // ingredient tags in a compact row inside the lower half of the circle
-  const iw=36, igap=4, totalW=rec.ings.length*(iw+igap)-igap;
-  rec.ings.forEach((ing,i)=>{
-    const have=held.includes(ing);
-    const ix=tcx - totalW/2 + i*(iw+igap);
-    const iy=tcy+22;
-    rr(ix,iy,iw,16,4,
-      have?'rgba(255,215,60,0.22)':'rgba(255,255,255,0.07)',
-      have?C.gold:rec.color+'66',1
-    );
-    txt(ing.replace(/\s+/g,'').substring(0,6),ix+iw/2,iy+12,5.5,have?C.gold:'#AAAACC');
-    if(have){txt('✓',ix+iw-4,iy+8,6,C.gold);}
-  });
 
   if(servedFlash>0){
     cx.globalAlpha=Math.min(1,servedFlash);
