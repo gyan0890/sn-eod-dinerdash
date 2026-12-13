@@ -35,7 +35,7 @@
       border-radius:8px; padding:7px 14px; outline:none; width:220px;
     }
     #nameInput::placeholder { color:#5A5A8A; }
-    #nameLabel { color:#5A5A8A; font-family:monospace; font-size:10px; }
+    #nameLabel { display:none; }
   </style>
 </head>
 <body>
@@ -842,10 +842,10 @@ function render(t){
     const mx=W/2, my=H/2;
     // outer glow ring
     cx.save();cx.shadowColor=C.gold+'55';cx.shadowBlur=40;
-    rr(mx-252,my-202,504,444,18,'rgba(10,8,32,0.97)',C.gold+'66',1.5);
+    rr(mx-252,my-202,504,468,18,'rgba(10,8,32,0.97)',C.gold+'66',1.5);
     cx.shadowBlur=0;cx.restore();
     // card inner
-    rr(mx-250,my-200,500,440,16,'rgba(8,6,26,0.0)');
+    rr(mx-250,my-200,500,464,16,'rgba(8,6,26,0.0)');
     // title glow
     cx.save();cx.shadowColor=C.gold;cx.shadowBlur=24;
     txt('STARKNET DINER 2026',mx,my-168,20,C.gold,'center',true);
