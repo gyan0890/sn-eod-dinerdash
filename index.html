@@ -568,36 +568,43 @@ function drawTable(table,t,isServeTarget,isSeatHighlight,isActiveSeatTarget){
   }
 
   if(customer){
-    // draw group seated inside circle — top-60% crop of idle frame = head+torso, legs hidden by table
+    // Seated inside table circle.
+    // Key geometry: circle radius tr≈46, so it's ~92px wide at the equator.
+    // We draw top-70% of the idle sprite (head+torso, no legs) and position
+    // the sprite so the head sits in the UPPER QUARTER of the circle.
+    // dy is the BOTTOM of the drawn sprite; head appears at dy-dstH*0.75.
     const spArr=customer.sprites||[customer.sprite];
     const n=spArr.length;
-    const sz=n===1?48:n===2?42:34;         // sprite display size
-    const srcH=Math.round(256*0.62);        // top 62% of source = head+torso
-    const dstH=Math.round(sz*0.62);
-    const seats=n===1?[[tcx,tcy+6]]:
-                n===2?[[tcx-16,tcy+8],[tcx+16,tcy+8]]:
-                      [[tcx-20,tcy+10],[tcx+20,tcy+10],[tcx,tcy-6]];
-    // clip to table circle so lower body stays hidden
+    // sz=display width, dy offset from tcy (sprite bottom relative to circle centre)
+    const CFG={1:{sz:68,dy:19,offsets:[[0,0]]},
+               2:{sz:50,dy:14,offsets:[[-20,0],[20,0]]},
+               3:{sz:38,dy:12,offsets:[[-22,4],[22,4],[0,-12]]}};
+    const {sz,dy:dyOff,offsets}=CFG[n]||CFG[1];
+    const srcCrop=Math.round(256*0.70);   // top 70% = head + torso
+    const dstH=Math.round(sz*0.70);
+
     cx.save();
     cx.beginPath();cx.arc(tcx,tcy,tr-1,0,Math.PI*2);cx.clip();
-    seats.forEach(([dx,dy],i)=>{
+    offsets.forEach(([ox,oy],i)=>{
       const sk=spArr[i]||spArr[0];
       const sh=sk?SPRITES[sk]:null;
+      const dx=tcx+ox, dy=tcy+dyOff+oy;
       if(sh&&sh.complete&&sh.naturalWidth){
         const fr=Math.floor(t*2)%4;
-        cx.drawImage(sh,fr*256,0,256,srcH,dx-sz/2,dy-dstH,sz,dstH);
+        cx.drawImage(sh,fr*256,0,256,srcCrop,dx-sz/2,dy-dstH,sz,dstH);
       } else {
-        circ(dx,dy-6,8,BODY_COL[customer.type]);
-        circ(dx,dy-18,6,C.skin);
+        circ(dx,dy-dstH*0.5,10,BODY_COL[customer.type]);
+        circ(dx,dy-dstH*0.78,7,C.skin);
       }
     });
     cx.restore();
-    // patience hearts above circle top
+
+    // patience hearts above the circle
     const urgent=customer.patience/customer.maxPatience<0.35;
     const filled=Math.round((customer.patience/customer.maxPatience)*3);
     for(let i=0;i<3;i++)
-      circ(tcx+(i-1)*10,tcy-tr-10,4,i<filled?(urgent?'#FF2222':'#FF4455'):'#2A2A4A');
-    // group-size badge on circle edge
+      circ(tcx+(i-1)*10,tcy-tr-12,4,i<filled?(urgent?'#FF2222':'#FF4455'):'#2A2A4A');
+    // group badge
     if(n>1){
       circ(tcx+tr-6,tcy-tr+6,8,'#1A1A40');
       txt(n+'',tcx+tr-6,tcy-tr+10,7,RECIPES[customer.type].color,'center',true);
