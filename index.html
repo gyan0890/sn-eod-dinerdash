@@ -238,13 +238,85 @@ cv.addEventListener('click', e=>{
   if(gameOver){
     // Share on X button: rr(W/2-305, H/2+112, 210, 30, ...)
     if(gx>=W/2-305&&gx<=W/2-95&&gy>=H/2+112&&gy<=H/2+142){
-      const txt2=`I earned $${score} tips as ${playerName||'Anonymous'} at #StarknetDiner2026! 🍽⚡ Can you beat my score?`;
-      window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(txt2),'_blank');
+      shareOnX();
     }
   }
 });
 nameInput.addEventListener('keydown', e=>{ if(e.key==='Enter') tryStart(); });
 document.addEventListener('keyup', e=>{ keys[e.key]=false; });
+
+function shareOnX(){
+  // Build a 600×314 score card on an offscreen canvas (Twitter card dimensions)
+  const oc=document.createElement('canvas'); oc.width=600; oc.height=314;
+  const oc2=oc.getContext('2d');
+
+  // Background gradient
+  const grad=oc2.createLinearGradient(0,0,600,314);
+  grad.addColorStop(0,'#07070F'); grad.addColorStop(1,'#0D0D3A');
+  oc2.fillStyle=grad; oc2.fillRect(0,0,600,314);
+
+  // Gold border
+  oc2.strokeStyle='#F6BD4B'; oc2.lineWidth=3;
+  oc2.strokeRect(4,4,592,306);
+
+  // Starknet logo text
+  oc2.font='bold 13px monospace'; oc2.fillStyle='#3DD6F5'; oc2.textAlign='left';
+  oc2.fillText('⚡ STARKNET DINER 2026', 24, 36);
+
+  // Score
+  oc2.font='bold 72px monospace'; oc2.fillStyle='#F6BD4B'; oc2.textAlign='left';
+  oc2.fillText(`$${score}`, 24, 180);
+  oc2.font='bold 18px monospace'; oc2.fillStyle='#EEEEFF';
+  oc2.fillText('tips earned', 24, 206);
+
+  // Player name
+  oc2.font='bold 22px monospace'; oc2.fillStyle='#EEEEFF';
+  oc2.fillText(playerName||'Anonymous', 24, 240);
+  oc2.font='14px monospace'; oc2.fillStyle='#5A5A8A';
+  oc2.fillText('#StarknetDiner2026', 24, 268);
+
+  // Eli serving sprite
+  const eli=SPRITES['server_idle'];
+  if(eli&&eli.complete&&eli.naturalWidth){
+    // Draw large Eli on the right
+    oc2.drawImage(eli,0,0,256,256, 350,30, 200,200);
+
+    // Sparkles around Eli
+    const sparkles=[
+      {x:360,y:40},{x:540,y:60},{x:570,y:120},{x:345,y:160},{x:555,y:200}
+    ];
+    sparkles.forEach(({x,y})=>{
+      oc2.save();
+      oc2.translate(x,y);
+      oc2.fillStyle='#F6BD4B';
+      for(let i=0;i<4;i++){
+        oc2.rotate(Math.PI/4);
+        oc2.fillRect(-1,-8,2,16);
+      }
+      oc2.restore();
+      // small glow circle
+      oc2.fillStyle='rgba(246,189,75,0.3)';
+      oc2.beginPath(); oc2.arc(x,y,10,0,Math.PI*2); oc2.fill();
+    });
+  }
+
+  // Grade badge
+  const grade=score>=300?'LEGENDARY 🏆':score>=200?'GREAT 🔥':score>=100?'SOLID 👍':'KEEP GOING';
+  oc2.font='bold 16px monospace'; oc2.fillStyle='#EC796B'; oc2.textAlign='left';
+  oc2.fillText(grade, 24, 296);
+
+  // Download the card
+  const link=document.createElement('a');
+  link.download=`starknet-diner-${score}.png`;
+  link.href=oc.toDataURL('image/png');
+  link.click();
+
+  // Open tweet
+  setTimeout(()=>{
+    const tweetText=`I earned $${score} tips as ${playerName||'Anonymous'} at #StarknetDiner2026! 🍽⚡ Can you beat my score? (Attach the downloaded image!)`;
+    window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(tweetText),'_blank');
+  }, 400);
+}
 
 function updateHeldHUD(){
   const hEl=document.getElementById('held');
